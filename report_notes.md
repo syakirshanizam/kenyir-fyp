@@ -111,3 +111,39 @@
 - Permutation importance (test set, 30 repeats, increase in RMSE in GWh): Rain_roll3_sum 10.74, Rainfall_mm 7.23, Rain_roll6_sum 4.21, Rain_roll3_mean 4.08, Rain_roll6_mean 1.29, Rain_lag6 1.06, Month_cos 0.47, Rain_lag1 0.37, Rain_lag4 0.28, Month 0.14, Rain_lag3 0.02, Year 0.00, Rain_lag2 -0.06, Month_sin -0.14, Rain_lag5 -0.33. On new data the model relies almost only on recent rainfall. Year = 0 exactly: every test year is beyond every training year, so all test months fall on the same side of every Year split. Duplicated columns (roll3 sum/mean) are underestimated by permutation.
 - Saved: models/xgboost.joblib (tuned XGB, 15 features in FEATURE_COLS order), reports/predictions_xgb.csv (Date, Actual_GWh, Predicted_GWh, Residual_GWh, 107 rows). Both reloaded and checked. best_model.joblib is decided in phase 6.
 - Note for phase 6 / report: the proposed XGBoost does not beat the RF on the full test set (37.52 vs 36.15 RMSE). Differences between the three tree variants are within CV noise and mostly driven by one outage month.
+
+## Comparison and final model (2026-10-22, phase 6: notebooks/06_comparison.ipynb, figures reports/figures/comparison_*.png)
+- Nothing retrained or re-tuned. Saved models only loaded and asked to predict. Checks passed: all prediction files cover the same 107 test months (2017-02 to 2025-12) with the same actuals; all three saved models use the 15 features in FEATURE_COLS order; reloading each model reproduces its saved predictions (max diff 7e-6 GWh, XGBoost float32).
+- Seasonal naive and rainfall-only MLR predictions were not saved in phase 3. Recreated with the exact phase 3 code (closed-form, train data only, no hyperparameters or randomness). Scores match phase 3. Now saved as reports/predictions_naive.csv and reports/predictions_mlr_rain.csv.
+
+### Final results table (test set, synthetic target; best per column in bold)
+| Model | RMSE | MAE | R2 | RMSE 95% CI (block bootstrap) | Train R2 |
+|---|---|---|---|---|---|
+| Seasonal naive | 60.92 | 34.98 | 0.282 | 44.2 - 76.0 | 0.439 |
+| MLR (rainfall only) | 57.00 | 31.75 | 0.371 | 38.3 - 73.5 | 0.522 |
+| MLR (all features) | 41.06 | 27.96 | 0.674 | 31.3 - 50.2 | 0.715 |
+| **Random Forest (tuned)** | **36.15** | **17.07** | **0.747** | 23.2 - 47.1 | 0.962 |
+| XGBoost (tuned) | 37.52 | 17.31 | 0.728 | 24.0 - 49.2 | 0.960 |
+(Saved as reports/final_results.csv. Naive MAE is 34.985, shown as 34.99 in the phase 3 table and 34.98 here; same value.)
+
+### Error analysis (explanation only; diagnostics file never used as input)
+- By calendar month: Apr-Oct tree-model RMSE only 3-11 GWh (MLR 13-23, worse than seasonal naive 6-14). Nearly all error is Nov-Mar. March is the worst month for every model (RF 90, XGB 93, MLR 84): Mar 2022-2024 full output with little rain.
+- Wet season defined from training rainfall only (months with mean above the overall 232 mm): Oct-Dec. RMSE wet / dry: RF 33.9 / 36.9, XGB 35.1 / 38.3, MLR 44.7 / 39.8, rain-only 49.4 / 59.4, naive 69.3 / 57.8. 78% of tree-model squared error is in the "dry" season, because Jan-Mar includes the post-monsoon full-output months. Hard part = how long full output lasts after the monsoon.
+- By operating condition (test months: 80 normal, 20 full output without spill, 2 spill, 5 outage). RMSE RF / XGB / MLR: normal 13.3 / 14.7 / 22.7 (MLR mean residual -18.3, over-predicts all ordinary months); full output 72.4 / 73.9 / 75.1 (all under-predict by ~50 GWh, no model fixes it); spill (Dec 2023, Jan 2024) 34.1 / 16.1 / 33.9 (XGB best, boosting reaches the cap in extreme rain; only 2 months); outage 60.9 / 68.9 / 69.2 (almost all Dec 2025; the other 4 outage months ran at normal dry-season output, so no effect).
+- All ten largest misses have the same sign for all three main models. Three causes: (1) full output continues after the monsoon with little rain (Mar 2022/2023/2024, Feb 2024, Jan 2019, Jan 2025, Nov 2017), under-predicted 50-170 GWh; (2) full output stops just below the 144.4 m threshold (Feb 2017 level before release 143.69 m, Jan 2021 144.28 m), over-predicted 50-85 GWh; (3) Dec 2025 outage (2 units), over-predicted 135-153 GWh. The tree models gain in ordinary months, not in the big misses.
+
+### Significance (paired circular block bootstrap: 1,000 resamples, 6-month blocks, seed 42)
+- Circular blocks (wrap from Dec 2025 to Feb 2017) so every month has the same chance of being drawn. With non-circular blocks Dec 2025 (outage, last month) appeared in only ~16% of resamples vs ~66% for other months, which biased the comparison. All models scored on the same resampled months each time (paired), so the differences can be tested directly.
+- Differences vs RF (positive = RF better), 95% interval:
+  - Seasonal naive: RMSE +24.8 [14.6, 34.8], MAE +17.9 [10.3, 27.3]. Significant.
+  - MLR rainfall only: RMSE +20.9 [8.5, 31.0], MAE +14.7 [7.8, 22.7]. Significant.
+  - MLR all features: RMSE +4.9 [0.1, 9.8] (RF better in 98%), only just significant, and with non-circular blocks it was [-0.2, 10.8] (just includes 0), so borderline. MAE +10.9 [7.7, 14.0] (100%), clearly significant.
+  - XGBoost: RMSE +1.37 [-0.96, 3.40] (RF better in 85%), MAE +0.24 [-1.21, 1.65] (61%). NOT significant.
+- RF has the lowest RMSE of all five in 84% of resamples, XGBoost in 14%, MLR 2%.
+
+### Final model selection
+- Selected: **Random Forest (tuned)** (n_estimators=500, max_depth=10, min_samples_leaf=1, max_features=0.5, random_state=42). Copied (not refitted) from models/random_forest.joblib to models/best_model.joblib, reload verified. models/best_model_info.json holds model name, class, hyperparameters, the 15 features in order, train 1981-07 to 2017-01 (427), test 2017-02 to 2025-12 (107), test metrics, RMSE CI, CV RMSE.
+- Reasons: lowest RMSE, lowest MAE and highest R2 (all three criteria, no trade-off); best CV RMSE (29.43 vs XGB 29.46) and slightly smaller train-test R2 gap (0.215 vs 0.233); same order on CV and test, so the choice does not depend on the test set; never predicts above the 400 MW cap (XGB: 4 test months, max 334.0 GWh), which matters for dashboard user inputs.
+- Honest conclusion: the proposed XGBoost does NOT beat RF, and RF vs XGB is statistically indistinguishable on this test set. RF is chosen for being marginally ahead on every metric and check, not for being clearly superior. Why XGB shows no advantage: small, simple data (427 months, 15 features); the remaining error is missing information (lake level near threshold, outages) that no algorithm can learn from rainfall; boosting can leave the training range, which helps in the 2 spill months but costs it in Dec 2025 (~75% of its extra squared error; without Dec 2025 RF 33.85 vs XGB 34.63).
+- Tree models vs MLR baseline: real improvement. MAE -39% (clearly significant), RMSE -12% (borderline), mostly in the 80 normal months (RMSE 13-15 vs 23).
+- MLR has the smallest train-test gap (0.041), but because it underfits (train R2 only 0.715), not because it generalises better.

@@ -1,0 +1,55 @@
+{
+  "model_name": "Random Forest (tuned)",
+  "model_class": "RandomForestRegressor",
+  "source_file": "models/random_forest.joblib",
+  "target": "Generation_GWh",
+  "target_note": "SYNTHETIC generation from the Kenyir water-balance simulation (src/generate_kenyir_dataset.py), calibrated to ~1,600 GWh/yr",
+  "features": [
+    "Rainfall_mm",
+    "Rain_lag1",
+    "Rain_lag2",
+    "Rain_lag3",
+    "Rain_lag4",
+    "Rain_lag5",
+    "Rain_lag6",
+    "Rain_roll3_sum",
+    "Rain_roll6_sum",
+    "Rain_roll3_mean",
+    "Rain_roll6_mean",
+    "Month",
+    "Month_sin",
+    "Month_cos",
+    "Year"
+  ],
+  "n_features": 15,
+  "hyperparameters": {
+    "n_estimators": 500,
+    "max_depth": 10,
+    "min_samples_leaf": 1,
+    "max_features": 0.5,
+    "random_state": 42
+  },
+  "train_period": {
+    "start": "1981-07",
+    "end": "2017-01",
+    "n_months": 427
+  },
+  "test_period": {
+    "start": "2017-02",
+    "end": "2025-12",
+    "n_months": 107
+  },
+  "split": "chronological 80/20, no shuffling; first 6 months dropped (lag/rolling NaN)",
+  "test_metrics": {
+    "RMSE": 36.1478,
+    "MAE": 17.0672,
+    "R2": 0.7472
+  },
+  "test_rmse_95ci_block_bootstrap": [
+    23.22,
+    47.11
+  ],
+  "cv_rmse_timeseriessplit_5": 29.43,
+  "output_cap_note": "400 MW x 24 h x days in month / 1000 GWh (268.8-297.6 GWh); this model has no test prediction above it",
+  "selected_on": "2026-10-22, notebooks/06_comparison.ipynb"
+}
