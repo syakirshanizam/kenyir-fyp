@@ -2,7 +2,8 @@
 
 ## Data
 - File used: data/kenyir_synthetic_generation.csv
-- Train/test split dates: train 1981-01 to 2016-12 (432 months), test 2017-01 to 2025-12 (108 months), chronological 80/20.
+- Train/test split dates: train 1981-07 to 2017-01 (427 months), test 2017-02 to 2025-12 (107 months), chronological 80/20 on the 534 rows left after dropping the first 6 months (see phase 2 below).
+- Processed features: data/processed_features.csv (534 rows, 15 features + Generation_GWh, Date index).
 
 ## Features tried
 | Feature | Helped? | Notes |
@@ -34,3 +35,18 @@
 - Split implication: test period is wetter (276 vs 229 mm mean) with more full-output months (23/108 ~21% vs 30/432 ~7%). Expect test scores to be lower than CV; explain in report, do not shuffle.
 - Simulation diagnostics (explanation only, NOT model inputs): rainfall-inflow r = 0.94, inflow-generation r = 0.81. Spill only in Dec 2023 and Jan 2024. Lake level averages 142.6 m in full-output months vs 140.6 m otherwise. Lagged/rolling rainfall is the model's proxy for lake storage.
 - Features to engineer next: current rainfall, lags 1-6 (1-2 clearly useful; keep 3-6 and check importance), 3- and 6-month rolling sum/mean, month + sin/cos, year (check it helps, since trees cannot extrapolate years). Optional: 12-month rolling sum as a lake-storage proxy.
+
+## Features and split (2026-10-21, phase 2: src/features.py, src/split.py, notebooks/02_features.ipynb)
+- Feature list (15, rainfall and calendar only; no simulation columns):
+  - Rainfall_mm (current month)
+  - Rain_lag1 to Rain_lag6 (rainfall 1-6 months earlier, `shift(k)`)
+  - Rain_roll3_sum, Rain_roll6_sum, Rain_roll3_mean, Rain_roll6_mean (window includes the current month, `rolling(w)`)
+  - Month (1-12), Month_sin, Month_cos (sin/cos of 2*pi*month/12)
+  - Year
+- Target: Generation_GWh (synthetic).
+- Leakage check (`check_no_leakage`): lags equal rainfall k months earlier; adding 1,000 mm to all months after the midpoint leaves every earlier feature unchanged; control test confirms a centred (leaky) window IS caught. Passes.
+- Dropped the first 6 rows (1981-01 to 1981-06) with NaN from lag6/roll6: 540 -> 534 rows.
+- Split (`chronological_split`, train_frac=0.8, no shuffle): train 1981-07 to 2017-01 (427 rows), test 2017-02 to 2025-12 (107 rows). Boundary is one month later than the EDA preview because the 6 NaN rows are dropped first.
+- Train vs test: mean generation 129.0 vs 153.9 GWh, mean rainfall 232.0 vs 272.6 mm, full-output months 31 vs 22 (~7% vs ~21%).
+- Correlation with target: roll3 0.78, Rainfall_mm 0.70, roll6 0.60, lag1 0.57, Month_cos 0.51, lag2 0.35, Year 0.29, Month 0.18, lag6 -0.14, lag3 0.13, lag5 -0.10, Month_sin 0.05, lag4 0.00. Month_cos >> Month confirms the cyclical encoding is worth it.
+- Decision for modelling: the 4 rolling columns are exact linear combinations of Rainfall_mm and lags (15 columns, rank 11 = perfect multicollinearity). Fine for RF/XGBoost; for MLR, predictions still work but coefficients are not interpretable. Decide in phase 3 whether MLR uses a reduced feature set (e.g. drop the rolling columns) if coefficients are to be discussed.
