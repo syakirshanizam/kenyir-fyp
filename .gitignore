@@ -19,5 +19,5 @@ Thumbs.db
 *.log
 catboost_info/
 
-prompts/
+prompt/
 
