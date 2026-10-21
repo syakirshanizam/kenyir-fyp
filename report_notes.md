@@ -12,7 +12,9 @@
 ## Models and results (test set)
 | Model | RMSE | MAE | R2 | Notes |
 |---|---|---|---|---|
-| MLR | | | | |
+| Seasonal naive (train monthly mean) | 60.92 | 34.99 | 0.282 | reference only, no rainfall |
+| MLR - rainfall only | 57.00 | 31.75 | 0.371 | Rainfall_mm only |
+| MLR (official baseline) | 41.06 | 27.97 | 0.674 | all 15 features; train R2 0.715 |
 | Random Forest | | | | |
 | XGBoost | | | | |
 
@@ -50,3 +52,18 @@
 - Train vs test: mean generation 129.0 vs 153.9 GWh, mean rainfall 232.0 vs 272.6 mm, full-output months 31 vs 22 (~7% vs ~21%).
 - Correlation with target: roll3 0.78, Rainfall_mm 0.70, roll6 0.60, lag1 0.57, Month_cos 0.51, lag2 0.35, Year 0.29, Month 0.18, lag6 -0.14, lag3 0.13, lag5 -0.10, Month_sin 0.05, lag4 0.00. Month_cos >> Month confirms the cyclical encoding is worth it.
 - Decision for modelling: the 4 rolling columns are exact linear combinations of Rainfall_mm and lags (15 columns, rank 11 = perfect multicollinearity). Fine for RF/XGBoost; for MLR, predictions still work but coefficients are not interpretable. Decide in phase 3 whether MLR uses a reduced feature set (e.g. drop the rolling columns) if coefficients are to be discussed.
+
+## Baselines (2026-10-21, phase 3: src/evaluate.py, notebooks/03_baselines.ipynb, figures reports/figures/baselines_*.png)
+- `src/evaluate.py`: `evaluate(y_true, y_pred, name)` returns RMSE, MAE, R2; `results_table()` sorts by RMSE. Every model in the project is scored with this code.
+- Same split as phase 2 (train 427, test 107). No tuning, CV or randomness is involved in these three models, so the seed and TimeSeriesSplit are not used yet.
+- Test results (RMSE / MAE / R2): MLR all features 41.06 / 27.97 / 0.674; MLR rainfall only 57.00 / 31.75 / 0.371; seasonal naive 60.92 / 34.99 / 0.282.
+- MLR train R2 0.715 vs test 0.674: small gap, so no overfitting. Its errors come from the linear form.
+- Rainfall-only line: Generation = 81.3 + 0.205 x Rainfall_mm. Current rain alone explains only ~37% of test variance; lags and season add the rest.
+- Seasonal naive is worst because it ignores actual rain and the test period is wetter, with ~3x the share of full-output months.
+- MLR residuals depend on the regime: mean +43.7 GWh (RMSE 72.4) in the 22 full-output months vs -19.9 GWh (RMSE 27.7) in the 85 normal months. Skewed histogram (mean -6.9). Biggest under-predictions are Feb/Mar 2022-2024 (low rain, lake still full, full output).
+- MLR has no ceiling: 6 test months are predicted above the 400 MW cap (max 361.7 GWh in Dec 2022). Rainfall-only MLR: 3 months. Argument for tree models, which cannot predict above the training range.
+- Largest single miss is Dec 2025 (residual -147.8): the simulation had 2 of 4 units out (Units_Available = 2, diagnostics file, explanation only), so the ceiling was 148.8 GWh. No rainfall model can predict an outage. Outages occur in 5/107 test months; expect this month to stay a big error for RF/XGBoost too.
+- Multicollinearity decision (follows up phase 2): the official MLR keeps all 15 features. For coefficients, the 4 rolling columns are dropped: the 11-column model has full rank and gives IDENTICAL test predictions (max diff 1.6e-12 GWh), so it is the same fitted model and its coefficients are unique. The 15-column standardised coefficients are arbitrary (sklearn returns one of infinitely many solutions, e.g. roll3_sum and roll3_mean both 9.65).
+- Standardised coefficients (GWh per +1 SD, StandardScaler fitted on train only): Rainfall_mm 32.53, Rain_lag1 17.42, Rain_lag2 9.41, Year 7.54, Month_cos -6.72, Month_sin 5.17, Month 3.89, Rain_lag4 2.81, Rain_lag3 2.12, Rain_lag5 0.98, Rain_lag6 -0.97. Current rain plus 1-2 months back dominate; lags 3-6 add almost nothing linearly; month terms act together as a seasonal adjustment.
+- Saved: models/mlr.joblib (unscaled LinearRegression, 15 features in FEATURE_COLS order), reports/predictions_mlr.csv (Date, Actual_GWh, Predicted_GWh, Residual_GWh, 107 rows). Both reloaded and checked.
+- Note: kenyir_simulation_details.csv stores dates as dd/mm/yyyy, so read it with `dayfirst=True`.
