@@ -1,0 +1,48 @@
+{
+  "n_iter": 200,
+  "cv": "TimeSeriesSplit(n_splits=5)",
+  "scoring": "neg_root_mean_squared_error",
+  "seed": 42,
+  "rf_space": {
+    "n_estimators": "integer 50 to 1000",
+    "max_depth": "one of [None, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20]",
+    "min_samples_leaf": "integer 1 to 20",
+    "min_samples_split": "integer 2 to 40",
+    "max_features": "uniform 0.2 to 1.0"
+  },
+  "xgb_space": {
+    "n_estimators": "integer 50 to 1000",
+    "learning_rate": "log-uniform 0.005 to 0.3",
+    "max_depth": "integer 2 to 10",
+    "subsample": "uniform 0.5 to 1.0",
+    "colsample_bytree": "uniform 0.3 to 1.0",
+    "min_child_weight": "integer 1 to 20",
+    "reg_lambda": "log-uniform 0.01 to 100.0",
+    "reg_alpha": "log-uniform 0.001 to 100.0",
+    "gamma": "log-uniform 0.01 to 200.0"
+  },
+  "best_params": {
+    "Random Forest (6b)": {
+      "max_depth": null,
+      "max_features": 0.3858,
+      "min_samples_leaf": 1,
+      "min_samples_split": 3,
+      "n_estimators": 870
+    },
+    "XGBoost (6b)": {
+      "colsample_bytree": 0.6901,
+      "gamma": 50.3042,
+      "learning_rate": 0.0447,
+      "max_depth": 9,
+      "min_child_weight": 17,
+      "n_estimators": 376,
+      "reg_alpha": 0.9483,
+      "reg_lambda": 0.0185,
+      "subsample": 0.875
+    }
+  },
+  "cv_rmse": {
+    "Random Forest (6b)": 29.3487,
+    "XGBoost (6b)": 29.486
+  }
+}

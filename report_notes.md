@@ -147,3 +147,54 @@
 - Honest conclusion: the proposed XGBoost does NOT beat RF, and RF vs XGB is statistically indistinguishable on this test set. RF is chosen for being marginally ahead on every metric and check, not for being clearly superior. Why XGB shows no advantage: small, simple data (427 months, 15 features); the remaining error is missing information (lake level near threshold, outages) that no algorithm can learn from rainfall; boosting can leave the training range, which helps in the 2 spill months but costs it in Dec 2025 (~75% of its extra squared error; without Dec 2025 RF 33.85 vs XGB 34.63).
 - Tree models vs MLR baseline: real improvement. MAE -39% (clearly significant), RMSE -12% (borderline), mostly in the 80 normal months (RMSE 13-15 vs 23).
 - MLR has the smallest train-test gap (0.041), but because it underfits (train R2 only 0.715), not because it generalises better.
+
+## Fair tuning check (2026-10-22, phase 6b: notebooks/06b_fair_tuning_check.ipynb, figures reports/figures/fair_tuning_*.png)
+- Purpose: check that RF vs XGBoost was compared on an equal tuning budget. Test set, split (train 1981-07 to 2017-01, 427; test 2017-02 to 2025-12, 107), 15 features, seed 42 and metrics unchanged (asserted in the notebook). All search settings were fixed before any result was seen; nothing chosen from test scores. Phase 6 results above and models/best_model.joblib are NOT changed; they stay the original record.
+
+### Budgets used in phases 4 and 5
+| Model | Search | Params tuned | Candidates | Space size | CV | Fits | Scoring |
+|---|---|---|---|---|---|---|---|
+| RF (phase 4) | GridSearchCV | 4 | 54 | 54 | TimeSeriesSplit(5), train only | 270 | neg RMSE |
+| XGB (phase 5) | RandomizedSearchCV (n_iter=200, random_state=42) | 6 | 200 | 12,000 | TimeSeriesSplit(5), train only | 1,000 | neg RMSE |
+- RF ranges: n_estimators [200, 500], max_depth [None, 5, 10], min_samples_leaf [1, 3, 5], max_features [1.0, 0.5, "sqrt"]. XGB ranges: as listed in phase 5.
+- Verdict: NOT comparable. XGBoost got 3.7x the candidates, more parameters and a different search method. The imbalance favoured XGBoost (the proposed model). Same folds and scoring, so phase 6 numbers are valid, but the comparison was not equal-effort.
+
+### Equal-budget re-tuning (both models)
+- Same method for both: RandomizedSearchCV, n_iter=200 (the larger earlier budget, so neither model gets less than before), TimeSeriesSplit(n_splits=5) on the 427 training months only, scoring neg_root_mean_squared_error, random_state=42 (search and model), models single-threaded, search n_jobs=-1, error_score="raise". 1,000 fits each (RF 77 s, XGB 25 s).
+- XGBoost space (9 params): n_estimators integer 50-1000; learning_rate log-uniform 0.005-0.3; max_depth integer 2-10; subsample uniform 0.5-1.0; colsample_bytree uniform 0.3-1.0; min_child_weight integer 1-20; reg_lambda log-uniform 0.01-100; reg_alpha log-uniform 0.001-100; gamma log-uniform 0.01-200 (loss is in GWh^2, so 200 prunes small splits).
+- Random Forest space (5 params): n_estimators integer 50-1000; max_depth one of [None, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20]; min_samples_leaf integer 1-20; min_samples_split integer 2-40; max_features uniform 0.2-1.0 (0.2 = 3 features = same as "sqrt").
+- Matched ranges where parameters mean the same thing: n_estimators 50-1000 for both; XGB min_child_weight 1-20 = RF min_samples_leaf 1-20 (for squared error, min_child_weight is the minimum number of months in a leaf).
+- Selection by mean CV RMSE only (best_index_).
+- Best RF (6b) (models/random_forest_6b.joblib): n_estimators=870, max_depth=None, min_samples_leaf=1, min_samples_split=3, max_features=0.3858, random_state=42. CV RMSE 29.35 (folds 6.73 / 40.45 / 35.29 / 38.58 / 25.69, std 12.40).
+- Best XGB (6b) (models/xgboost_6b.joblib): n_estimators=376, learning_rate=0.0447, max_depth=9, subsample=0.875, colsample_bytree=0.6901, min_child_weight=17, reg_lambda=0.0185, reg_alpha=0.9483, gamma=50.30, random_state=42. CV RMSE 29.49 (folds 8.40 / 41.55 / 33.44 / 39.29 / 24.75, std 12.04).
+- Earlier settings re-cross-validated on the same folds reproduce phase 4 / 5: RF 29.43, XGB 29.46. The wider XGB space did not find a better CV point than the phase 5 space (29.49 vs 29.46): 200 random draws spread over 9 dimensions are thinner than over 6.
+- Search convergence (best-so-far CV RMSE vs candidates): XGB flat after ~102 candidates. RF's best was found late (~candidate 190); the next best RF was 29.65, so its 0.08 gain over phase 4 may be search luck. All four CV values are within 0.15 GWh, against a fold std of ~12 GWh.
+- Top-10 CV RMSE: RF 29.35-30.59, XGB 29.49-29.87. XGB top two are very different (376 trees x lr 0.045 x depth 9 x gamma 50 vs 965 trees x lr 0.010 x depth 6), so many settings perform the same.
+- Train vs test: RF (6b) train RMSE 10.10 / R2 0.959, test R2 0.755 (gap 0.205); XGB (6b) train 7.43 / 0.978, test 0.720 (gap 0.258, slightly more overfitting than phase 5's 0.233).
+
+### Physical ceiling (clipping)
+- Rule: prediction <= 400 MW x 24 h x days in month / 1000 (268.8-297.6 GWh). Physical rule fixed in advance; applied after prediction to ALL models the same way; not used in tuning or selection. No actual month (train or test) is above it. Only the upper limit is applied; no model predicted below 0 on the test set.
+- Test months above the ceiling: MLR 6 (max 361.7), RF phase 4 0 (max 294.3), XGB phase 5 4 (max 334.0), RF 6b 0 (max 293.1), XGB 6b 4 (max 330.6). Clipped months: Dec 2018, Dec 2022, Jan 2023, Nov 2023, Dec 2023, Jan 2024, Nov 2025, Dec 2025 (each model only its own overshoots). Most are full-output months where actual = ceiling, so clipping turns an overshoot into an exact hit.
+
+### Final table (test set, evaluated once; synthetic target)
+| Model | Candidates | CV RMSE | RMSE | MAE | R2 | RMSE clipped | MAE clipped | R2 clipped |
+|---|---|---|---|---|---|---|---|---|
+| MLR (all features) | - | - | 41.06 | 27.96 | 0.674 | 40.20 | 26.41 | 0.687 |
+| Random Forest (phase 4 grid) | 54 | 29.43 | 36.15 | 17.07 | 0.747 | 36.15 | 17.07 | 0.747 |
+| XGBoost (phase 5 random) | 200 | 29.46 | 37.52 | 17.31 | 0.728 | 37.14 | 16.68 | 0.733 |
+| Random Forest (6b equal budget) | 200 | 29.35 | 35.62 | 17.20 | 0.755 | 35.62 | 17.20 | 0.755 |
+| XGBoost (6b equal budget) | 200 | 29.49 | 38.03 | 17.79 | 0.720 | 37.85 | 17.22 | 0.723 |
+(Saved as reports/fair_tuning_results.csv; parameters in reports/fair_tuning_params.json; predictions in reports/predictions_rf_6b.csv and predictions_xgb_6b.csv, with a clipped column.)
+
+### Paired circular block bootstrap, RF vs XGB (1,000 resamples, 6-month blocks, seed 42, same as phase 6)
+- Difference = XGB minus RF, positive = RF better; [95% interval]; share of resamples RF better. Saved as reports/fair_tuning_bootstrap.csv.
+- 6b pair, unclipped: RMSE +2.42 [-2.60, 6.49] (83%), MAE +0.59 [-1.16, 2.41] (70%). Not significant.
+- 6b pair, clipped: RMSE +2.24 [-2.71, 6.24] (82%), MAE +0.02 [-1.61, 1.65] (49%). Not significant.
+- Phase 4/5 pair, unclipped: RMSE +1.37 [-0.96, 3.40] (85%), MAE +0.24 [-1.21, 1.65] (61%). Reproduces phase 6 exactly (asserted).
+- Phase 4/5 pair, clipped: RMSE +0.99 [-1.11, 2.84] (79%), MAE -0.38 [-1.63, 0.74] (25%, i.e. XGB better in 75%). Not significant.
+
+### Conclusion (phase 6b)
+- The phase 4/5 budgets were unequal, in XGBoost's favour. With an equal budget and a wider XGBoost space, **XGBoost does not improve**: CV RMSE 29.49 (vs RF 29.35) and test 38.03 / 17.79 / 0.720 (vs RF 35.62 / 17.20 / 0.755). RF vs XGB is still not statistically significant in any version (unclipped or clipped, either pair).
+- Clipping is a sound physical rule. It changes nothing for RF (never above the ceiling), and helps MLR (RMSE -0.86, MAE -1.56) and XGBoost (phase 5: RMSE -0.38, MAE -0.63; 6b: RMSE -0.18, MAE -0.57). After clipping, RF still has the lowest RMSE and highest R2; on MAE the clipped phase 5 XGBoost (16.68) is slightly ahead of phase 4 RF (17.07), and the 6b pair is level (17.22 vs 17.20), all within noise.
+- The phase 6 conclusion stands: RF and XGBoost are statistically indistinguishable here, and RF is marginally ahead on RMSE and R2. The tuning imbalance did not cause RF's lead.
+- best_model.joblib not changed in 6b. On the allowed criterion (CV RMSE) RF 6b is marginally better than RF phase 4 (29.35 vs 29.43), but the gap is negligible vs fold std (~12) and may be search luck, so switching is optional. Recommendation for the dashboard: clip displayed predictions to the ceiling for whichever model is used.

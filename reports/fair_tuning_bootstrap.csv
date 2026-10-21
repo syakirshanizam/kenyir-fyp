@@ -1,0 +1,5 @@
+Pair,Version,RMSE RF,RMSE XGB,RMSE diff,RMSE diff CI 2.5%,RMSE diff CI 97.5%,RMSE: share RF better,MAE diff,MAE diff CI 2.5%,MAE diff CI 97.5%,MAE: share RF better,RMSE diff significant,MAE diff significant
+Random Forest (6b) vs XGBoost (6b),Unclipped,35.6169,38.0319,2.415,-2.6008,6.4896,0.831,0.5901,-1.1554,2.4121,0.699,False,False
+Random Forest (phase 4) vs XGBoost (phase 5),Unclipped,36.1478,37.5159,1.3681,-0.9569,3.3996,0.848,0.2421,-1.2122,1.6477,0.612,False,False
+Random Forest (6b) vs XGBoost (6b),Clipped,35.6169,37.8535,2.2366,-2.7072,6.2375,0.818,0.0195,-1.6102,1.6482,0.494,False,False
+Random Forest (phase 4) vs XGBoost (phase 5),Clipped,36.1478,37.1395,0.9917,-1.1067,2.8357,0.79,-0.3828,-1.6248,0.7379,0.254,False,False
