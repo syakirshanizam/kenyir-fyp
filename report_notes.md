@@ -15,10 +15,12 @@
 | Seasonal naive (train monthly mean) | 60.92 | 34.99 | 0.282 | reference only, no rainfall |
 | MLR - rainfall only | 57.00 | 31.75 | 0.371 | Rainfall_mm only |
 | MLR (official baseline) | 41.06 | 27.97 | 0.674 | all 15 features; train R2 0.715 |
-| Random Forest | | | | |
+| Random Forest - before tuning | 36.89 | 17.24 | 0.737 | n_estimators=300, rest default; CV RMSE 29.84 |
+| Random Forest (tuned) | 36.15 | 17.07 | 0.747 | grid search, TimeSeriesSplit(5) on train only; CV RMSE 29.43 |
 | XGBoost | | | | |
 
 ## Final hyperparameters
+- Random Forest (models/random_forest.joblib): n_estimators=500, max_depth=10, min_samples_leaf=1, max_features=0.5, random_state=42 (other settings sklearn defaults). Chosen by GridSearchCV, TimeSeriesSplit(n_splits=5) on the training set, scoring neg_root_mean_squared_error.
 
 ## Problems and decisions
 - 2026-10-21 (phase 0): src/generate_kenyir_dataset.py now reads and writes inside data/ using paths built from the script location. Not rerun, so the existing CSVs are unchanged. Added src/utils.py load_data() (parse Date, sort, Date index) so every notebook, script and the dashboard loads data the same way.
@@ -67,3 +69,23 @@
 - Standardised coefficients (GWh per +1 SD, StandardScaler fitted on train only): Rainfall_mm 32.53, Rain_lag1 17.42, Rain_lag2 9.41, Year 7.54, Month_cos -6.72, Month_sin 5.17, Month 3.89, Rain_lag4 2.81, Rain_lag3 2.12, Rain_lag5 0.98, Rain_lag6 -0.97. Current rain plus 1-2 months back dominate; lags 3-6 add almost nothing linearly; month terms act together as a seasonal adjustment.
 - Saved: models/mlr.joblib (unscaled LinearRegression, 15 features in FEATURE_COLS order), reports/predictions_mlr.csv (Date, Actual_GWh, Predicted_GWh, Residual_GWh, 107 rows). Both reloaded and checked.
 - Note: kenyir_simulation_details.csv stores dates as dd/mm/yyyy, so read it with `dayfirst=True`.
+
+## Random Forest (2026-10-21, phase 4: notebooks/04_random_forest.ipynb, figures reports/figures/rf_*.png)
+- Same 15 features, same split (train 427 / test 107), same `evaluate()`. Test set used only for the final scores.
+- Before tuning: RandomForestRegressor(n_estimators=300, random_state=42), rest default. Test RMSE 36.89 / MAE 17.24 / R2 0.737. Train R2 0.960 (fully grown trees nearly memorise training data, so train score is not a fair measure).
+- Tuning: GridSearchCV, TimeSeriesSplit(n_splits=5) inside X_train only, scoring neg_root_mean_squared_error. Grid: n_estimators [200, 500], max_depth [None, 5, 10], min_samples_leaf [1, 3, 5], max_features [1.0, 0.5, "sqrt"] = 54 combinations x 5 folds = 270 fits.
+- CV folds validate on ~71 months each (1987-07 to 2017-01). Fold 1 (1987-1993) has no full-output months, so its RMSE is ~6.5 vs ~26-41 for folds 2-5. Full-output months per validation fold: 0, 5, 6, 10, 10.
+- Best: n_estimators=500, max_depth=10, min_samples_leaf=1, max_features=0.5. CV RMSE 29.43 (std 12.4 across folds) vs 29.84 for the default model on the same folds.
+- Top 10 settings all within 29.4-29.9 CV RMSE, far smaller than the ~12 GWh fold-to-fold std. All use min_samples_leaf=1. RF is not sensitive to hyperparameters here. Per fold, tuning helped in 3 of 5 folds (2, 4, 5), slightly worse in 1 and 3, all changes < 1.5 GWh.
+- After tuning (refit on all 427 training months): test RMSE 36.15 / MAE 17.07 / R2 0.747. Small gain over default; the test set agrees with CV on the direction.
+- vs MLR baseline: RMSE -12% (41.06 -> 36.15), MAE -39% (27.97 -> 17.07), R2 0.674 -> 0.747. The gain comes from the model type, not the tuning.
+- Test RMSE (36.1) > CV RMSE (29.4): expected, the test period is wetter with ~3x the share of full-output months, plus the Dec 2025 outage.
+- Residuals by regime (RF vs MLR): normal months (85) mean -5.1 / RMSE 19.6 vs -19.9 / 27.7 (big improvement, MLR bias mostly gone). Full-output months (22) mean +52.2 / RMSE 69.8 vs +43.7 / 72.4 (no improvement).
+- No test prediction above the 400 MW cap (max 294.3 GWh, train max 297.6). Trees cannot predict outside the training range; MLR had 6 months above the cap.
+- Biggest misses: Mar 2022 (+167.8), Mar 2024 (+150.2), Mar 2023 (+148.9), Dec 2025 (-135.5, 2 units out), Feb 2024 (+96.1), Jan 2021 (-70.8).
+- Why Feb/Mar full-output months are missed: in training, the 31 full-output months are Dec 16, Jan 9, Nov 5, Mar 1, Feb 0, and only 1 had < 150 mm of rain. The test period has 6 full-output Feb/Mar months (2022-2024). A tree model can only repeat patterns it has seen.
+- Why Jan 2021 is over-predicted (diagnostics, explanation only): full-output decision is made after inflow, before release. Level before release = Lake_Level_m + (Release_MCM + Spill_MCM) / 370. This separates the regimes exactly over the whole series (full-output months >= 144.42 m, other months with 4 units <= 144.31 m; threshold 125 + 0.97 x 20 = 144.4 m). Dec 2020 reached 144.88 m (full output); Jan 2021 reached 144.28 m, ~0.1 m short, so normal output (159.5 GWh). Rainfall cannot resolve a 10 cm level difference.
+- Feature importance (impurity-based, tuned RF): Rainfall_mm 0.241, Rain_roll3_mean 0.241, Rain_roll3_sum 0.212, Year 0.044, Rain_roll6_sum 0.042, Rain_roll6_mean 0.040, Rain_lag1 0.036, Month_cos 0.027, Rain_lag6 0.024, Rain_lag4 0.021, Rain_lag2 0.017, Month 0.016, Rain_lag3 0.016, Rain_lag5 0.015, Month_sin 0.010.
+- Grouped: 3-month rolling (sum+mean) 0.453, current rain 0.241, 6-month rolling 0.082, lags 3-6 0.076, lags 1-2 0.053, season 0.052, year 0.044. roll3_sum and roll3_mean are identical information to a tree, so their credit is split arbitrarily; read the combined value. Lags 1-2 look weak only because the 3-month window contains them.
+- Limitation for the report: the remaining error is almost all in full-output months, which depend on lake level. Rainfall-only features can only partly estimate it. Lake level is a simulation output, so it is not allowed as an input.
+- Saved: models/random_forest.joblib (tuned RF, 15 features in FEATURE_COLS order), reports/predictions_rf.csv (Date, Actual_GWh, Predicted_GWh, Residual_GWh, 107 rows). Both reloaded and checked. best_model.joblib is decided after XGBoost.
