@@ -18,6 +18,7 @@
 ## Final hyperparameters
 
 ## Problems and decisions
+- 2026-10-21 (phase 0): src/generate_kenyir_dataset.py now reads and writes inside data/ using paths built from the script location. Not rerun, so the existing CSVs are unchanged. Added src/utils.py load_data() (parse Date, sort, Date index) so every notebook, script and the dashboard loads data the same way.
 
 ## Dashboard and UAT notes
 

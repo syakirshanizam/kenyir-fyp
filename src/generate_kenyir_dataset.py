@@ -16,10 +16,15 @@ Published plant figures used (cite these in the report):
 Everything else is an assumption and is labelled as such below.
 """
 import io
+from pathlib import Path
 import numpy as np
 import pandas as pd
 
-RAIN_FILE = "POWER_Point_Monthly_19810101_20251231_005d02N_102d91E_LST.csv"
+# Paths built from this file's location, so the script works from any working directory
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+RAIN_FILE = DATA_DIR / "POWER_Point_Monthly_19810101_20251231_005d02N_102d91E_LST.csv"
+MODEL_FILE = DATA_DIR / "kenyir_synthetic_generation.csv"
+DETAIL_FILE = DATA_DIR / "kenyir_simulation_details.csv"
 SEED = 42
 
 # ---------------- Published plant parameters ----------------
@@ -145,11 +150,11 @@ if __name__ == "__main__":
     # Modelling file: only what the ML models are allowed to see
     model_df = detail[["Date", "Rainfall_mm", "Generation_GWh"]].copy()
     model_df["Date"] = model_df.Date.dt.strftime("%Y-%m-%d")
-    model_df.to_csv("kenyir_synthetic_generation.csv", index=False)
+    model_df.to_csv(MODEL_FILE, index=False)
 
     # Diagnostics file: for the report only, NOT model inputs
     detail["Date"] = detail.Date.dt.strftime("%Y-%m-%d")
-    detail.to_csv("kenyir_simulation_details.csv", index=False)
+    detail.to_csv(DETAIL_FILE, index=False)
 
     print(f"Calibrated runoff coefficient: {c:.3f}")
     print(f"Mean annual generation: {detail.Generation_GWh.mean() * 12:.0f} GWh")
