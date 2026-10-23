@@ -198,3 +198,55 @@
 - Clipping is a sound physical rule. It changes nothing for RF (never above the ceiling), and helps MLR (RMSE -0.86, MAE -1.56) and XGBoost (phase 5: RMSE -0.38, MAE -0.63; 6b: RMSE -0.18, MAE -0.57). After clipping, RF still has the lowest RMSE and highest R2; on MAE the clipped phase 5 XGBoost (16.68) is slightly ahead of phase 4 RF (17.07), and the 6b pair is level (17.22 vs 17.20), all within noise.
 - The phase 6 conclusion stands: RF and XGBoost are statistically indistinguishable here, and RF is marginally ahead on RMSE and R2. The tuning imbalance did not cause RF's lead.
 - best_model.joblib not changed in 6b. On the allowed criterion (CV RMSE) RF 6b is marginally better than RF phase 4 (29.35 vs 29.43), but the gap is negligible vs fold std (~12) and may be search luck, so switching is optional. Recommendation for the dashboard: clip displayed predictions to the ceiling for whichever model is used.
+
+## Robustness (2026-10-23, phase 7: notebooks/07_robustness.ipynb, tables reports/robustness_*.csv, figures reports/figures/robustness_*.png)
+- Models: MLR (phase 3), Random Forest = selected best model (phase 4, n_estimators=500, max_depth=10, min_samples_leaf=1, max_features=0.5), XGBoost (phase 5, as compared in phase 6), plus the 6b equal-budget pair as a cross-check. Hyperparameters loaded from the saved models; retraining with seed 42 reproduces every saved model's test predictions (checked). Nothing selected from test results; best_model.joblib unchanged.
+
+### Leakage check (all 7 passed; reports/robustness_leakage_checks.csv)
+- src/features.check_no_leakage passes (lags = past rainfall; changing future rainfall changes no earlier feature; control test catches a centred window).
+- Stricter: features rebuilt from data up to each month only are identical to the full-series features in 540 of 540 months.
+- Simulation outputs (Inflow_MCM, Release_MCM, Spill_MCM, Lake_Level_m, Units_Available): none in the feature list; target not in the feature list. Rainfall_mm in the diagnostics file equals the input rainfall in all 540 months.
+- No feature is a disguised copy of a simulation output: highest |r| 0.938 (Rainfall_mm vs Inflow_MCM), expected because the simulator computes inflow from rainfall.
+- Train ends 2017-01, test starts 2017-02; all saved models use exactly the 15 FEATURE_COLS in order.
+
+### Feature ablation (selected RF, same hyperparameters, 80/20; reports/robustness_ablation.csv)
+| Feature set | n | CV RMSE (train) | Test RMSE | Test MAE | Test R2 |
+|---|---|---|---|---|---|
+| (a) Current rainfall only | 1 | 39.87 | 57.92 | 28.09 | 0.351 |
+| (b) Rainfall + lags 1-6 | 7 | 33.58 | 45.38 | 22.26 | 0.602 |
+| (c) Rainfall + rolling | 5 | 31.04 | 38.18 | 17.15 | 0.718 |
+| (d) All rainfall, no Month/Year | 11 | 30.49 | 37.75 | 18.23 | 0.724 |
+| (e) All features | 15 | 29.43 | 36.15 | 17.07 | 0.747 |
+- CV and test give the same order. Rolling features give the biggest gain (proxy for lake storage); lags alone help less because the 3-month window already contains lags 1-2. Month/Year add ~1.6 GWh test RMSE (CV ~1.1).
+
+### Expanding-window validation (TimeSeriesSplit(5) on all 534 months, tuned hyperparameters; reports/robustness_timeseries_cv_*.csv)
+- Folds validate 1988-12..1996-04, 1996-05..2003-09, 2003-10..2011-02, 2011-03..2018-07, 2018-08..2025-12 (89 months each). Caveat: folds 1-4 overlap the period used for tuning (slightly favours the trees); fold 5 is in the test period.
+- Mean (sd) over folds: RMSE MLR 34.87 (6.36), RF 33.83 (7.09), XGB 33.86 (7.40), RF 6b 33.57 (7.16), XGB 6b 34.53 (7.53). R2 MLR 0.594 (0.104), RF 0.588 (0.195), XGB 0.590 (0.184). MAE MLR 23.34, RF 15.46, XGB 15.45.
+- RMSE per fold MLR / RF / XGB: 31.42 / 35.78 / 34.54; 27.04 / 27.57 / 27.85; 39.19 / 41.28 / 41.48; 33.57 / 25.27 / 24.92; 43.12 / 39.24 / 40.52. MLR has the lowest RMSE in folds 1-3.
+- Why: full-output months. Full-output months in the training part of each fold: 0, 5, 8, 21, 34. Fold 1's training data has none (max 200 GWh), so trees predict at most ~172 GWh, while MLR extrapolates to 245. Normal-month RMSE: trees better in every fold (fold 1: RF 6.7, XGB 7.0, MLR 17.2). Full-output-month RMSE: trees worse in folds 1-3 (fold 1: 148 / 143 vs 112). RMSE squares errors, so a few full-output months decide the RMSE order. On MAE, both trees beat MLR in every fold.
+- Variation between periods (sd 6-7 GWh) is much larger than the mean differences between models (about 1 GWh).
+
+### Seed stability (seeds 42, 1, 7, 123, 2024; 80/20; reports/robustness_seeds*.csv)
+- Test RMSE mean (sd): RF 35.94 (0.29), XGB 37.50 (0.19), RF 6b 35.80 (0.21), XGB 6b 38.35 (0.25); MLR 41.06 (no randomness). MAE: RF 16.95 (0.09), XGB 17.72 (0.51). R2: RF 0.750, XGB 0.728.
+- RF beats XGB with every seed; worst RF seed 36.19 < best XGB seed 37.20 (6b pair: 36.07 < 38.03). Order RF < XGB < MLR for all 5 seeds. Seed 42 reproduces the original results.
+
+### 70/30 chronological split (train 1981-07 to 2012-07, 373; test 2012-08 to 2025-12, 161; reports/robustness_split_70_30*.csv)
+- A. Same tuned hyperparameters (caveat: tuned with CV on months up to 2017-01, partly inside this test period): RMSE / MAE / R2 MLR 38.80 / 28.65 / 0.685; RF 33.47 / 15.92 / 0.765; XGB 35.12 / 16.74 / 0.742; RF 6b 32.70 / 15.80 / 0.776; XGB 6b 35.70 / 17.29 / 0.733.
+- B. Re-tuned on the 70% training set only (6b procedure: RandomizedSearchCV 200 candidates, TimeSeriesSplit(5), same spaces, seed 42): RF CV 29.95, picked n_estimators=870, max_depth=None, min_samples_leaf=1, min_samples_split=3, max_features=0.3858 (same as RF 6b); XGB CV 28.75, picked n_estimators=965, learning_rate=0.0104, max_depth=6, subsample=0.6505, colsample_bytree=0.8881, min_child_weight=4, reg_lambda=0.0187, reg_alpha=2.7506, gamma=0.486 (6b's second-best). Test: RF 32.70 / 15.80 / 0.776; XGB 34.18 / 16.74 / 0.755; MLR 38.80.
+- Ranking unchanged in A and B: RF < XGB < MLR (RMSE and MAE). In B, XGB had the better CV but worse test RMSE: the two swap places within noise.
+- Paired circular block bootstrap (1,000, 6-month blocks, seed 42), XGB - RF RMSE: original pair +1.65 [-0.97, 4.25] (RF better 87%); 6b pair +3.00 [-1.10, 7.09] (92%); re-tuned pair +1.48 [-0.45, 3.53] (92%). None significant.
+
+### Ranking across all 14 scenarios (reports/robustness_ranking_summary.csv)
+- RF beats XGB on RMSE in 12 of 14 (exceptions: fold 1 by 1.24, fold 4 by 0.34). On MAE the RF/XGB order is mixed.
+- Both trees beat MLR on RMSE in 11 of 14 (not in folds 1-3) and on MAE in 14 of 14.
+- Conclusion: stable results: no leakage; trees beat MLR on MAE everywhere and on RMSE whenever training contains enough full-output months (all main test settings); RF marginally ahead of XGB on RMSE, robust to seed and split but small and not significant (effectively a tie); rolling rainfall is the key feature group. Not stable: RMSE vs MLR in early periods with few full-output months, a data-coverage effect explained by trees not extrapolating beyond the training range.
+
+### Limitations (also in notebooks/07_robustness.ipynb section 7)
+- The target is synthetic. Generation_GWh is not measured plant output; it comes from a water-balance simulation (src/generate_kenyir_dataset.py) calibrated to Kenyir's published ~1,600 GWh per year.
+- The target is generated from the same rainfall the models use. The simulator turns NASA POWER rainfall into inflow, lake level and release, and from those into generation, so the models learn to invert a known chain from rainfall to generation. Part of the accuracy comes from this shared origin (rainfall vs simulated inflow r = 0.94); the same accuracy should not be expected on real station data.
+- Outages are random and cannot be predicted from rainfall. The simulator removes units using random draws (e.g. Dec 2025, 2 of 4 units out); these months stay large errors for every model and make test scores depend on which outages fall in the test period. The simulator also multiplies inflow by random lognormal noise, a second part of the target rainfall cannot explain.
+- Results measure how well the models recover the simulated relationship, not real plant behaviour. Real operation also depends on dispatch, grid demand, maintenance planning and catchment processes the simulation simplifies (fixed runoff coefficient, constant 110 mm/month evaporation, 97% live-storage rule for full output).
+- Lake level is not an input. The largest remaining errors depend on lake level near the full-output threshold, which is a simulation output and not allowed as a feature; rainfall history is only a proxy.
+- Small test sets: 107 test months (80/20) with 22 full-output and 5 outage months, so a few months decide the RMSE ranking; RF vs XGB bootstrap intervals include zero.
+- Rainfall is NASA POWER gridded data for one point (5.02 N, 102.91 E), not a catchment gauge average.
+- Tuning overlap in robustness checks: in expanding-window folds 1-4 and 70/30 version A, the tuned hyperparameters had already seen some evaluated months during CV; 70/30 version B is the clean check.

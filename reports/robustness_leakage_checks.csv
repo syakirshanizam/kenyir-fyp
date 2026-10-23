@@ -1,0 +1,8 @@
+Check,Passed,Detail
+"src/features.check_no_leakage (lags, future-change test, control)",True,"lags = rainfall k months earlier; +1,000 mm after midpoint changes no earlier feature"
+"Features rebuilt from past data only, every month",True,540 of 540 months identical to the full-series features
+No simulation output column (or the target) in the feature list,True,"overlap with ['Inflow_MCM', 'Release_MCM', 'Spill_MCM', 'Lake_Level_m', 'Units_Available']: none"
+Rainfall_mm in the diagnostics file equals the model's input rainfall,True,identical in all 540 months
+No feature is a hidden copy of a simulation output (|r| < 0.99),True,highest |r| = 0.938 (Rainfall_mm vs Inflow_MCM)
+Every training month is before every test month (80/20),True,"train ends 2017-01, test starts 2017-02"
+"All saved models use exactly the 15 listed features, in order",True,"MLR, Random Forest, XGBoost, Random Forest (6b), XGBoost (6b)"

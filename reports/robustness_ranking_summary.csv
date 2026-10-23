@@ -1,0 +1,15 @@
+Scenario,Order by RMSE,Order by MAE,RMSE MLR,RMSE RF,RMSE XGB,XGB - RF (RMSE),RF beats XGB (RMSE),Both trees beat MLR (RMSE),Both trees beat MLR (MAE)
+80/20 test (phase 6),RF < XGB < MLR,RF < XGB < MLR,41.0583,36.1478,37.5159,1.3681,True,True,True
+Expanding window fold 1 (1988-12 to 1996-04),MLR < XGB < RF,XGB < RF < MLR,31.4205,35.7788,34.5423,-1.2365,False,False,True
+Expanding window fold 2 (1996-05 to 2003-09),MLR < RF < XGB,RF < XGB < MLR,27.0409,27.5714,27.8484,0.2769,True,False,True
+Expanding window fold 3 (2003-10 to 2011-02),MLR < RF < XGB,XGB < RF < MLR,39.1939,41.2786,41.4794,0.2008,True,False,True
+Expanding window fold 4 (2011-03 to 2018-07),XGB < RF < MLR,XGB < RF < MLR,33.5671,25.269,24.9244,-0.3447,False,True,True
+Expanding window fold 5 (2018-08 to 2025-12),RF < XGB < MLR,RF < XGB < MLR,43.1155,39.2367,40.5192,1.2825,True,True,True
+"Expanding window, mean of 5 folds",RF < XGB < MLR,XGB < RF < MLR,34.8676,33.8269,33.8627,0.0358,True,True,True
+"80/20 test, seed 42",RF < XGB < MLR,RF < XGB < MLR,41.0583,36.1478,37.5159,1.3681,True,True,True
+"80/20 test, seed 1",RF < XGB < MLR,RF < XGB < MLR,41.0583,35.7933,37.1986,1.4053,True,True,True
+"80/20 test, seed 7",RF < XGB < MLR,RF < XGB < MLR,41.0583,36.1858,37.5818,1.396,True,True,True
+"80/20 test, seed 123",RF < XGB < MLR,RF < XGB < MLR,41.0583,35.5064,37.4853,1.9789,True,True,True
+"80/20 test, seed 2024",RF < XGB < MLR,RF < XGB < MLR,41.0583,36.0588,37.6988,1.6399,True,True,True
+"70/30 test, A. tuned hyperparameters",RF < XGB < MLR,RF < XGB < MLR,38.7973,33.4732,35.1248,1.6516,True,True,True
+"70/30 test, B. re-tuned on 70% train",RF < XGB < MLR,RF < XGB < MLR,38.7973,32.7015,34.1787,1.4772,True,True,True

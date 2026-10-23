@@ -1,0 +1,9 @@
+Version,Model,RMSE,MAE,R2,RMSE clipped,MAE clipped,CV RMSE (70% train)
+A. tuned hyperparameters (80% CV),MLR,38.7973,28.6505,0.6849,37.9254,27.2765,
+A. tuned hyperparameters (80% CV),Random Forest,33.4732,15.9155,0.7654,33.4732,15.9155,
+A. tuned hyperparameters (80% CV),XGBoost,35.1248,16.737,0.7417,35.0358,16.4616,
+A. tuned hyperparameters (80% CV),Random Forest (6b),32.7015,15.8005,0.7761,32.7015,15.8005,
+A. tuned hyperparameters (80% CV),XGBoost (6b),35.7034,17.2894,0.7331,35.6285,16.998,
+B. re-tuned on 70% train only,Random Forest (re-tuned 70%),32.7015,15.8005,0.7761,32.7015,15.8005,29.9508
+B. re-tuned on 70% train only,XGBoost (re-tuned 70%),34.1787,16.7443,0.7554,34.1393,16.5254,28.7492
+B. re-tuned on 70% train only,MLR,38.7973,28.6505,0.6849,37.9254,27.2765,

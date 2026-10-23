@@ -1,0 +1,4 @@
+Pair,RMSE diff (XGB - RF),CI 2.5%,CI 97.5%,Share RF better,Significant
+Random Forest vs XGBoost,1.6516,-0.9685,4.2541,0.872,False
+Random Forest (6b) vs XGBoost (6b),3.0019,-1.1022,7.092,0.916,False
+Random Forest (re-tuned 70%) vs XGBoost (re-tuned 70%),1.4772,-0.4487,3.5312,0.923,False

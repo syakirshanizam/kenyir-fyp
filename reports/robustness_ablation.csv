@@ -1,0 +1,6 @@
+Feature set,Features,CV RMSE (train),Test RMSE,Test MAE,Test R2
+(a) Current rainfall only,1,39.8699,57.9158,28.0909,0.351
+(b) Rainfall + lags 1-6,7,33.5773,45.379,22.2563,0.6015
+(c) Rainfall + rolling,5,31.0403,38.1801,17.148,0.7179
+"(d) All rainfall, no Month/Year",11,30.485,37.752,18.2294,0.7242
+(e) All features,15,29.4324,36.1478,17.0672,0.7472
