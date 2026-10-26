@@ -29,3 +29,12 @@ pip install -r requirements.txt
 ```
 streamlit run app/app.py
 ```
+
+## Tests
+```
+python -m pytest -v
+```
+
+## User acceptance testing
+See `docs/`: `uat_plan.md`, `uat_questionnaire.md`, `uat_results_template.csv` and `user_guide.md`.
+Analyse filled results with `python src/analyse_uat.py docs/uat_results.csv`.

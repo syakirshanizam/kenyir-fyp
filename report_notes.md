@@ -29,6 +29,7 @@
 - 2026-10-21 (phase 0): src/generate_kenyir_dataset.py now reads and writes inside data/ using paths built from the script location. Not rerun, so the existing CSVs are unchanged. Added src/utils.py load_data() (parse Date, sort, Date index) so every notebook, script and the dashboard loads data the same way.
 
 ## Dashboard and UAT notes
+- UAT materials ready (phase 9, 2026-10-27); details in the phase 9 section at the end. UAT not yet run.
 
 ## EDA findings (2026-10-21, notebooks/01_eda.ipynb, figures in reports/figures/eda_*.png)
 - Data quality: 540 monthly rows, 1981-01 to 2025-12. No missing values, no duplicate dates, no gaps. No cleaning needed. Synthetic generation averages 1,600 GWh/yr (matches calibration).
@@ -272,3 +273,17 @@
   - Negative value and 5,000 mm both give a friendly error and no prediction; 1,500 mm gives the record warning plus the caution.
 - Sensitivity sweep (all 7 months scaled from the averages; * = caution shown): June 89*, 97*, 102, 109, 116, 124*, 136*, 219* GWh for x0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0; September 90*, 98*, 104, 115, 125, 131*, 179*, 241*; December 106*, 125*, 194, 268, 292, 258*, 256*, 251*. Within the training range the prediction rises with rainfall for every month, but not linearly (steps, then a jump towards full output, flat near the ceiling).
 - Limitation found: December falls from 292 to ~255 GWh when all months are scaled 1.5x or more. Cause: unusually wet Jun-Sep before December (1.5x average = 1,094 mm, above any training year's Jun-Sep total of at most 1,027 mm). Scaling only Oct-Dec keeps December at ~292-296 GWh (near the ceiling, as expected). The Random Forest has no examples of this combination, and tree models cannot extrapolate, so its response there is not physical. The model was not changed; the app shows the caution in exactly these cases.
+
+## Tests and UAT materials (2026-10-27, phase 9: tests/test_pipeline.py, docs/, src/analyse_uat.py)
+- pytest 9.1.1 added to requirements.txt. `python -m pytest -v`: 5 passed, nothing needed fixing:
+  - load_data() returns 540 rows (1981-01 to 2025-12, Generation_GWh present);
+  - build_features() drops exactly 6 rows (MAX_LAG) and leaves no NaN (534 rows, columns in FEATURE_COLS order);
+  - chronological_split() has no shared months, train ends before test starts, 427 train / 107 test;
+  - models/best_model.joblib loads and predicts one test row (finite, >= 0);
+  - feature order in best_model_info.json == model.feature_names_in_ == FEATURE_COLS (15 features).
+- UAT plan (docs/uat_plan.md): 5-10 UTP students/staff (mix of non-experts and at least one domain tester, anonymous IDs P01...), ~25-30 min sessions, 10 tasks covering every page. Task done = correct answer without help within the time limit.
+- Expected answers computed from the data and the saved RF model (re-check if the model changes): 2010-2015 average 247 mm/month, wettest Dec 2014 (1,184 mm); wettest months Nov-Dec; highest generation year 2023 (2,279 GWh); largest RF test miss Mar 2022 (actual 298, predicted 130); best model RF, RMSE 36.15; wet scenario Dec 2026 (Jun-Dec 150, 180, 200, 250, 400, 700, 900 mm) -> 296 GWh; dry scenario Aug 2026 (Feb-Aug 100, 110, 100, 120, 120, 130, 120 mm) -> 101 GWh (usual 112). Neither scenario triggers the out-of-range caution.
+- Acceptance targets: overall task completion >= 80%, each task >= 60%, mean score >= 3.5/5 in each questionnaire category, and every tester completes T2 (understands the data is synthetic).
+- Questionnaire (docs/uat_questionnaire.md): 12 Likert items (1-5), 3 per category (ease of use, clarity, navigation, usefulness of predictions), all positively worded to keep them simple; 3 open-ended questions.
+- docs/uat_results_template.csv: one row per tester; Tn_done (yes/no), Tn_time_s, the 12 item codes, open1-3, comments. src/analyse_uat.py prints the pooled mean (and SD) per category, completion rate and median time (completed attempts only) per task, overall completion, and PASS / BELOW TARGET against the plan's targets. Blank Likert answers are skipped, not counted as 0; invalid yes/no or out-of-range scores stop the script with the tester ID. Checked on a made-up 3-tester file (not committed): results matched hand calculation.
+- docs/user_guide.md: one-page guide to run and use the dashboard.
