@@ -31,14 +31,19 @@ Use the menu on the left to move between pages.
 | **Generation Trends** | Monthly generation (synthetic) against the plant maximum, the seasonal pattern, and yearly totals against the published ~1,600 GWh. | Same period slider as Rainfall Trends. |
 | **Actual vs Predicted** | How close each model came on Feb 2017 to Dec 2025, months the models never saw while learning. | Pick a model at the top. Tick "Also show the other models" to compare them. The "Largest misses" table lists the worst months. |
 | **Model Performance** | RMSE, MAE and R² for every model. The best model is marked ★. | RMSE and MAE are typical errors in GWh (lower is better). R² is how much of the ups and downs the model explains (higher is better, 1 = perfect). |
-| **Predict** | A generation estimate for one month. | See section 3. |
+| **Predict** | (1) A whole year's generation from a past rainfall pattern. (2) A generation estimate for one month from your own rainfall. | See section 3. |
 
 ## 3. Make a prediction
 
-1. Open **Predict**.
-2. Choose the **month to predict** and the **year**.
-3. Enter the rainfall (mm) for that month and the **6 months before it**. The first box is the month you are predicting. Each box starts with the long-term average for that month, so change only the months you want to.
-4. Press **Predict generation**.
+**Whole year (top of the Predict page):**
+1. Choose the **year to predict**.
+2. Choose a **rainfall pattern**: *Typical year* (the 1981–2025 average for each month) or *Same rainfall as* a past year. The list shows each year's total rainfall and marks the driest and wettest years.
+3. The page shows the predicted annual total, the monthly rainfall and generation, and the model's typical annual error on the test years (about ±114 GWh). A caution appears if the pattern is outside what the model learned from.
+
+**One month, with your own rainfall (below the whole-year section):**
+1. Choose the **month to predict** and the **year**.
+2. Enter the rainfall (mm) for that month and the **6 months before it**. The first box is the month you are predicting. Each box starts with the long-term average for that month, so change only the months you want to.
+3. Press **Predict generation**.
 
 The result shows:
 - the **predicted generation** (GWh),

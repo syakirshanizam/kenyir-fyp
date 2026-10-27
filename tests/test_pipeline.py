@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from utils import load_data
 from features import build_features, FEATURE_COLS, MAX_LAG, TARGET
 from split import chronological_split
+from predict import predict_year, scenario_rainfall
 
 MODEL_FILE = ROOT / "models" / "best_model.joblib"
 INFO_FILE = ROOT / "models" / "best_model_info.json"
@@ -86,3 +87,12 @@ def test_feature_order_matches_model_input(model, info):
     assert info["n_features"] == model.n_features_in_ == len(info["features"])
     # The dashboard builds inputs with FEATURE_COLS, so that must match too
     assert info["features"] == FEATURE_COLS
+
+
+def test_annual_prediction_matches_feature_table(data, model):
+    # Predicting a past year from its own rainfall must give the same 12 inputs and outputs as the training table
+    table, feats = predict_year(model, scenario_rainfall(data, 2014, 2014))
+    expected = build_features(data, dropna=False).loc["2014", FEATURE_COLS]
+    assert len(table) == 12 and feats.index.equals(expected.index)
+    assert np.allclose(feats.to_numpy(dtype=float), expected.to_numpy(dtype=float))
+    assert (table["Predicted_GWh"] <= table["Cap_GWh"]).all()

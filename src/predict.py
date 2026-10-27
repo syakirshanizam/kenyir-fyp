@@ -73,6 +73,46 @@ def feature_label(col):
     return f"{window}-month rainfall total"
 
 
+def year_months(year):
+    """The 18 months needed to predict every month of a year: Jul-Dec of the year before, then Jan-Dec."""
+    # January needs rainfall from the 6 months before it, so the lead-in starts in July of the previous year
+    return pd.date_range(start=pd.Timestamp(year=year - 1, month=7, day=1), periods=MAX_LAG + 12, freq="MS")
+
+
+def scenario_rainfall(history, year, pattern):
+    """18 months of rainfall for `year` (see year_months), taken from past records.
+
+    pattern = "average": the 1981-2025 average for each calendar month (a typical year).
+    pattern = a past year P: the rainfall actually recorded from Jul P-1 to Dec P, i.e. "what if `year` is like P".
+    """
+    months = year_months(year)
+    rain = history["Rainfall_mm"]
+    if pattern == "average":
+        avg = rain.groupby(rain.index.month).mean()
+        values = [avg[m.month] for m in months]
+    else:
+        values = rain.loc[f"{pattern - 1}-07":f"{pattern}-12"].to_numpy()
+        if len(values) != len(months):
+            raise ValueError(f"Not enough rainfall records for {pattern} (needs Jul {pattern - 1} to Dec {pattern})")
+    return pd.Series(values, index=months, name="Rainfall_mm")
+
+
+def predict_year(model, rainfall):
+    """Predicted generation for each month of a year from 18 months of rainfall (output of scenario_rainfall).
+
+    Returns (table, features): the table has one row per month with rainfall, prediction (limited to the plant
+    maximum) and the monthly maximum; the features are the 12 model input rows, used for the out-of-range check.
+    """
+    # Same feature function as training; the first MAX_LAG rows are only lead-in history, so they are dropped
+    feats = build_features(rainfall.to_frame(), dropna=False).iloc[MAX_LAG:][FEATURE_COLS]
+    assert not feats.isna().any(axis=None), "18 months of rainfall should fill every lag and rolling window"
+    caps = pd.Series([monthly_cap_gwh(m) for m in feats.index], index=feats.index)
+    raw = pd.Series(model.predict(feats), index=feats.index)
+    table = pd.DataFrame({"Rainfall_mm": feats["Rainfall_mm"], "Predicted_GWh": raw.clip(upper=caps),
+                          "Cap_GWh": caps})
+    return table, feats
+
+
 def predict_generation(model, year, month, rainfall):
     """Predicted generation (GWh) for the target month, limited to the plant's physical maximum.
 
