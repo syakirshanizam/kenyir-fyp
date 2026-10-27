@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from utils import load_data
 from features import build_features
-from predict import (input_months, monthly_cap_gwh, predict_generation, predict_year, scenario_rainfall,
-                     unusual_inputs, validate_rainfall)
+from predict import (MAX_INPUT_RAIN_MM, input_months, monthly_cap_gwh, next_year_rainfall, predict_generation,
+                     predict_year, scenario_years, unusual_inputs, validate_rainfall)
 
 MODEL_DIR = ROOT / "models"
 REPORT_DIR = ROOT / "reports"
@@ -92,7 +92,6 @@ RAIN_MONTH_AVG = history["Rainfall_mm"].groupby(history.index.month).mean()
 GEN_MONTH_AVG = history["Generation_GWh"].groupby(history.index.month).mean()
 # Every year 1981-2025 has all 12 months, so these yearly sums are comparable
 RAIN_YEAR_TOTAL = history["Rainfall_mm"].groupby(history.index.year).sum()
-GEN_YEAR_TOTAL = history["Generation_GWh"].groupby(history.index.year).sum()
 
 
 # ---------- Small shared pieces ----------
@@ -372,69 +371,93 @@ def page_performance():
 
 
 def annual_prediction():
-    """Whole-year prediction from a rainfall pattern taken from past records (no typing needed)."""
-    st.subheader("1. Prediction for a whole year (rainfall from past years)")
-    st.markdown(
-        "Choose a rainfall pattern from the records: a **typical year** (the 1981–2025 average for each month) or "
-        "the rainfall of **a past year** (\"what if next year is as wet as 2014?\"). The model predicts all 12 months "
-        "and adds them up.")
-
-    # 1981 is left out: its January would need rainfall from Jul-Dec 1980, which is not in the data
-    past_years = list(range(history.index.year.max(), history.index.year.min(), -1))
-    driest, wettest = RAIN_YEAR_TOTAL.loc[past_years].idxmin(), RAIN_YEAR_TOTAL.loc[past_years].idxmax()
-
-    def label(p):
-        if p == "average":
-            return f"Typical year: 1981–2025 average ({RAIN_MONTH_AVG.sum():,.0f} mm)"
-        tag = " · driest year" if p == driest else " · wettest year" if p == wettest else ""
-        return f"Same rainfall as {p} ({RAIN_YEAR_TOTAL[p]:,.0f} mm{tag})"
-
-    c1, _ = st.columns([2, 2])
-    pattern = c1.selectbox("Rainfall pattern", ["average"] + past_years, format_func=label, key="year_pred_pattern")
-
-    # No year box: the model treats every year after 2017 the same, so any future year gives the same result.
-    # The year after the data ends is used only to date the months.
+    """Next year's generation: a dry / typical / wet planning range, plus editable monthly rainfall for a forecast."""
     year = history.index.year.max() + 1
-    table, feats = predict_year(load_model(), scenario_rainfall(history, year, pattern))
-    total, cap_total, rain_total = table["Predicted_GWh"].sum(), table["Cap_GWh"].sum(), table["Rainfall_mm"].sum()
+    st.subheader(f"1. Prediction for next year ({year})")
+    st.markdown(
+        "The model turns rainfall into generation; it does **not** forecast rainfall. This section shows what "
+        f"{year} could produce in a **dry, typical or wet** year, using rainfall that really happened in past years. "
+        "If you have a rainfall forecast, type it into the monthly table to get a forecast of generation.")
+
+    # Training years only (the last full one is the year before training ends in Jan 2017), so each pattern is known
+    years = scenario_years(history, int(info["train_period"]["end"][:4]) - 1)
+    scenario_rain = {name: history.loc[str(y), "Rainfall_mm"].to_numpy() for name, y in years.items()}
+    model = load_model()
     usual_total = GEN_MONTH_AVG.sum()
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Predicted annual generation", f"{total:,.0f} GWh", f"{total - usual_total:+,.0f} GWh vs usual",
-              delta_color="off")
-    c2.metric("Annual rainfall (this pattern)", f"{rain_total:,.0f} mm",
-              f"{rain_total - RAIN_MONTH_AVG.sum():+,.0f} mm vs usual", delta_color="off")
-    c3.metric("Share of the plant's maximum", f"{total / cap_total:.0%}", f"maximum {cap_total:,.0f} GWh",
-              delta_color="off")
 
-    # Same check as the monthly prediction, applied to each of the 12 months
-    n_unusual = sum(bool(unusual_inputs(feats.iloc[[i]], TRAIN)) for i in range(len(feats)))
-    if n_unusual:
-        st.warning(f"**Treat this prediction with caution.** In {n_unusual} of 12 months, this rainfall pattern is "
-                   "outside what the model saw for that month while learning (1981–2017). The model can only repeat "
-                   "patterns it has seen, so the total is less reliable.", icon="⚠️")
+    st.markdown(f"**Planning range for {year}**")
+    for col, (name, y) in zip(st.columns(3), years.items()):
+        total = predict_year(model, next_year_rainfall(history, scenario_rain[name]))[0]["Predicted_GWh"].sum()
+        col.metric(f"{name} year (rain like {y}: {RAIN_YEAR_TOTAL[y]:,.0f} mm)", f"{total:,.0f} GWh",
+                   f"{total - usual_total:+,.0f} GWh vs usual", delta_color="off")
+    st.caption("Dry, typical and wet use the 1981–2016 year whose total rainfall is closest to the driest 10%, the "
+               "middle and the wettest 10% of all 1981–2025 years. Only years the model learned from are used, so "
+               f"each pattern is one it knows. 'Usual' is the 1981–2025 average of {usual_total:,.0f} GWh per year.")
 
-    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.35, 0.65], vertical_spacing=0.1,
-                        subplot_titles=["Rainfall (mm)", "Generation (GWh)"])
-    fig.add_bar(x=MONTHS, y=table["Rainfall_mm"], marker_color=RAIN_COLOR, name="Rainfall",
-                hovertemplate="%{y:,.0f} mm", row=1, col=1)
-    fig.add_bar(x=MONTHS, y=table["Predicted_GWh"], marker_color=MODEL_COLORS[BEST], name="Predicted",
-                hovertemplate="%{y:,.0f} GWh", row=2, col=1)
-    fig.add_scatter(x=MONTHS, y=GEN_MONTH_AVG.values, mode="lines+markers", name="Usual (1981–2025 average)",
-                    line=dict(color=ACTUAL_COLOR, width=2), hovertemplate="%{y:,.0f} GWh", row=2, col=1)
-    fig.add_scatter(x=MONTHS, y=table["Cap_GWh"], mode="lines", name="Plant maximum",
-                    line=dict(color=ACTUAL_COLOR, dash="dot", width=1), hovertemplate="max %{y:,.0f} GWh",
-                    row=2, col=1)
-    show(style(fig, 480))
+    st.markdown("**Month by month: pick a scenario, or type in your own rainfall (e.g. a forecast)**")
+    left, right = st.columns([1, 2])
+    with left:
+        choice = st.radio("Start from", list(years), index=1, horizontal=True, key="year_scenario",
+                          format_func=lambda n: f"{n} ({years[n]})")
+        st.session_state.setdefault("year_reset", 0)
+        start = scenario_rain[choice]
+        # The key includes the scenario, so picking another scenario refills the table with its rainfall
+        edited = st.data_editor(
+            pd.DataFrame({"Month": [f"{m} {year}" for m in MONTHS], "Rainfall (mm)": start}),
+            key=f"year_rain_{choice}_{st.session_state['year_reset']}", hide_index=True, disabled=["Month"],
+            width="stretch", column_config={"Rainfall (mm)": st.column_config.NumberColumn(
+                min_value=0.0, max_value=MAX_INPUT_RAIN_MM, step=10.0, format="%.0f")})
+        if st.button("Reset table to scenario", key="year_reset_btn"):
+            st.session_state["year_reset"] += 1
+            st.rerun()
 
-    notes = ["The pattern also fills July–December of the year before, because January's prediction needs the 6 "
-             "months before it."]
-    if pattern != "average":
-        notes.append(f"For reference, the simulated generation in {pattern} itself was "
-                     f"{GEN_YEAR_TOTAL[pattern]:,.0f} GWh. The model sees only rainfall, so it can differ from the "
-                     "simulation, which also tracks the lake level and unit outages.")
-    notes.append("There is no year to choose: the model learned from 1981–2017 and treats every later year like the "
-                 "most recent years it learned from, so the result is the same for any future year.")
-    st.caption(" ".join(notes))
+    # A cleared cell comes back as NaN; turn it into None so validate_rainfall reports it as missing
+    values = [None if pd.isna(v) else float(v) for v in edited["Rainfall (mm)"]]
+    errors = validate_rainfall(values, edited["Month"])
+    if errors:
+        right.error("Please fix these inputs:\n\n" + "\n".join(f"- {e}" for e in errors))
+        return
+    is_edited = not np.allclose(values, start)
+    table, feats = predict_year(model, next_year_rainfall(history, values))
+    total, cap_total, rain_total = table["Predicted_GWh"].sum(), table["Cap_GWh"].sum(), table["Rainfall_mm"].sum()
+
+    with right:
+        source = "your rainfall" if is_edited else f"{choice.lower()} year, rain like {years[choice]}"
+        c1, c2, c3 = st.columns(3)
+        c1.metric(f"Predicted generation ({source})", f"{total:,.0f} GWh",
+                  f"{total - usual_total:+,.0f} GWh vs usual", delta_color="off")
+        c2.metric(f"Rainfall in {year}", f"{rain_total:,.0f} mm",
+                  f"{rain_total - RAIN_MONTH_AVG.sum():+,.0f} mm vs usual", delta_color="off")
+        c3.metric("Share of the plant's maximum", f"{total / cap_total:.0%}", f"maximum {cap_total:,.0f} GWh",
+                  delta_color="off")
+
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.35, 0.65], vertical_spacing=0.1,
+                            subplot_titles=["Rainfall (mm)", "Generation (GWh)"])
+        fig.add_bar(x=MONTHS, y=table["Rainfall_mm"], marker_color=RAIN_COLOR, name="Rainfall",
+                    hovertemplate="%{y:,.0f} mm", row=1, col=1)
+        fig.add_bar(x=MONTHS, y=table["Predicted_GWh"], marker_color=MODEL_COLORS[BEST], name="Predicted",
+                    hovertemplate="%{y:,.0f} GWh", row=2, col=1)
+        fig.add_scatter(x=MONTHS, y=GEN_MONTH_AVG.values, mode="lines+markers", name="Usual (1981–2025 average)",
+                        line=dict(color=ACTUAL_COLOR, width=2), hovertemplate="%{y:,.0f} GWh", row=2, col=1)
+        fig.add_scatter(x=MONTHS, y=table["Cap_GWh"], mode="lines", name="Plant maximum",
+                        line=dict(color=ACTUAL_COLOR, dash="dot", width=1), hovertemplate="max %{y:,.0f} GWh",
+                        row=2, col=1)
+        show(style(fig, 440))
+
+    # Same check as the monthly prediction, applied to each of the 12 months; naming the months makes it actionable
+    flagged = [f"{m:%b}" for i, m in enumerate(feats.index) if unusual_inputs(feats.iloc[[i]], TRAIN)]
+    if flagged:
+        st.warning(f"**Treat these months with caution: {', '.join(flagged)}.** Their rainfall inputs (which include "
+                   f"the recorded Jul–Dec {year - 1} rainfall for January to June) are outside what the model saw for "
+                   "those months while learning (1981–2017). The model can only repeat patterns it has seen, so these "
+                   "months are less reliable.", icon="⚠️")
+
+    lead = history["Rainfall_mm"].iloc[-6:]
+    usual_lead = sum(RAIN_MONTH_AVG[m.month] for m in lead.index)
+    st.caption(f"January to June also depend on the rainfall already recorded in Jul–Dec {year - 1} ("
+               + ", ".join(f"{m:%b} {v:,.0f}" for m, v in lead.items())
+               + f" mm; {lead.sum():,.0f} mm in total against a usual {usual_lead:,.0f} mm). This part is real data, "
+               "not a scenario.")
 
     # Annual accuracy from the saved test predictions (real rainfall), only for test years with all 12 months
     p = load_predictions()[BEST]
@@ -446,8 +469,8 @@ def annual_prediction():
     st.info(f"On the full test years {full.index[0]}–{full.index[-1]}, this model's annual totals were off by about "
             f"±{miss.abs().mean():,.0f} GWh ({(miss.abs() / full['Actual']).mean():.0%}) on average, using the real "
             f"rainfall of those years. The largest miss was {worst}: {abs(miss[worst]):,.0f} GWh too "
-            f"{'low' if miss[worst] < 0 else 'high'}. The prediction is for the **synthetic** generation series.",
-            icon="ℹ️")
+            f"{'low' if miss[worst] < 0 else 'high'}. A rainfall forecast adds its own error on top. The prediction is "
+            "for the **synthetic** generation series.", icon="ℹ️")
 
     with st.expander("Month-by-month numbers"):
         st.dataframe(pd.DataFrame({

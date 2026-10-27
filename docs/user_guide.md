@@ -31,13 +31,16 @@ Use the menu on the left to move between pages.
 | **Generation Trends** | Monthly generation (synthetic) against the plant maximum, the seasonal pattern, and yearly totals against the published ~1,600 GWh. | Same period slider as Rainfall Trends. |
 | **Actual vs Predicted** | How close each model came on Feb 2017 to Dec 2025, months the models never saw while learning. | Pick a model at the top. Tick "Also show the other models" to compare them. The "Largest misses" table lists the worst months. |
 | **Model Performance** | RMSE, MAE and R² for every model. The best model is marked ★. | RMSE and MAE are typical errors in GWh (lower is better). R² is how much of the ups and downs the model explains (higher is better, 1 = perfect). |
-| **Predict** | (1) A whole year's generation from a past rainfall pattern. (2) A generation estimate for one month from your own rainfall. | See section 3. |
+| **Predict** | (1) Next year's generation: a dry / typical / wet range, or a forecast from rainfall you type in. (2) A generation estimate for one month from your own rainfall. | See section 3. |
 
 ## 3. Make a prediction
 
-**Whole year (top of the Predict page):**
-1. Choose a **rainfall pattern**: *Typical year* (the 1981–2025 average for each month) or *Same rainfall as* a past year. The list shows each year's total rainfall and marks the driest and wettest years. There is no year to choose, because the model gives the same result for any future year.
-2. The page shows the predicted annual total, the monthly rainfall and generation, and the model's typical annual error on the test years (about ±114 GWh). A caution appears if the pattern is outside what the model learned from.
+**Next year (top of the Predict page):**
+
+The model turns rainfall into generation. It does not forecast rainfall itself.
+1. **Planning range:** three numbers show next year's generation if it is a **dry**, **typical** or **wet** year. Each uses the rainfall of a real past year.
+2. **Month by month:** pick *Dry*, *Typical* or *Wet* to fill the table with that year's rainfall. To use a rainfall forecast, click a cell and type your own value. The result changes to "your rainfall". **Reset table to scenario** undoes your edits.
+3. The page shows the annual total, a chart of monthly rainfall and generation, and the model's typical annual error (about ±114 GWh). January to June also use the rainfall already recorded in July to December of the year before. A caution names any month whose inputs are outside what the model learned from.
 
 **One month, with your own rainfall (below the whole-year section):**
 1. Choose the **month to predict** and the **year**.

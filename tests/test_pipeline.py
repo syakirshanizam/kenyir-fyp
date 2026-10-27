@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from utils import load_data
 from features import build_features, FEATURE_COLS, MAX_LAG, TARGET
 from split import chronological_split
-from predict import predict_year, scenario_rainfall
+from predict import next_year_rainfall, predict_year, scenario_years
 
 MODEL_FILE = ROOT / "models" / "best_model.joblib"
 INFO_FILE = ROOT / "models" / "best_model_info.json"
@@ -91,8 +91,23 @@ def test_feature_order_matches_model_input(model, info):
 
 def test_annual_prediction_matches_feature_table(data, model):
     # Predicting a past year from its own rainfall must give the same 12 inputs and outputs as the training table
-    table, feats = predict_year(model, scenario_rainfall(data, 2014, 2014))
+    table, feats = predict_year(model, data.loc["2013-07":"2014-12", "Rainfall_mm"])
     expected = build_features(data, dropna=False).loc["2014", FEATURE_COLS]
     assert len(table) == 12 and feats.index.equals(expected.index)
     assert np.allclose(feats.to_numpy(dtype=float), expected.to_numpy(dtype=float))
     assert (table["Predicted_GWh"] <= table["Cap_GWh"]).all()
+
+
+def test_next_year_uses_real_lead_in(data):
+    rain = next_year_rainfall(data, [100.0] * 12)
+    # Jul-Dec 2025 must be the recorded rainfall; only Jan-Dec 2026 comes from the scenario
+    assert rain.index[0].strftime("%Y-%m") == "2025-07" and rain.index[-1].strftime("%Y-%m") == "2026-12"
+    assert np.allclose(rain.iloc[:MAX_LAG], data["Rainfall_mm"].iloc[-MAX_LAG:])
+    assert (rain.iloc[MAX_LAG:] == 100.0).all()
+
+
+def test_scenario_years_are_training_years_in_order(data):
+    years = scenario_years(data, last_train_year=2016)
+    totals = data["Rainfall_mm"].groupby(data.index.year).sum()
+    assert all(y <= 2016 for y in years.values())
+    assert totals[years["Dry"]] < totals[years["Typical"]] < totals[years["Wet"]]

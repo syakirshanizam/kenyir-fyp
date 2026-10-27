@@ -79,26 +79,36 @@ def year_months(year):
     return pd.date_range(start=pd.Timestamp(year=year - 1, month=7, day=1), periods=MAX_LAG + 12, freq="MS")
 
 
-def scenario_rainfall(history, year, pattern):
-    """18 months of rainfall for `year` (see year_months), taken from past records.
+SCENARIO_QUANTILES = {"Dry": 0.1, "Typical": 0.5, "Wet": 0.9}
 
-    pattern = "average": the 1981-2025 average for each calendar month (a typical year).
-    pattern = a past year P: the rainfall actually recorded from Jul P-1 to Dec P, i.e. "what if `year` is like P".
+
+def scenario_years(history, last_train_year):
+    """Real past years used as the dry, typical and wet rainfall scenarios.
+
+    Each is the training year (up to last_train_year) whose total rainfall is closest to the 10th, 50th or 90th
+    percentile of all 1981-2025 yearly totals. Training years only, so the pattern is one the model learned from.
     """
-    months = year_months(year)
-    rain = history["Rainfall_mm"]
-    if pattern == "average":
-        avg = rain.groupby(rain.index.month).mean()
-        values = [avg[m.month] for m in months]
-    else:
-        values = rain.loc[f"{pattern - 1}-07":f"{pattern}-12"].to_numpy()
-        if len(values) != len(months):
-            raise ValueError(f"Not enough rainfall records for {pattern} (needs Jul {pattern - 1} to Dec {pattern})")
-    return pd.Series(values, index=months, name="Rainfall_mm")
+    totals = history["Rainfall_mm"].groupby(history.index.year).sum()
+    candidates = totals.loc[:last_train_year]
+    return {name: (candidates - totals.quantile(q)).abs().idxmin() for name, q in SCENARIO_QUANTILES.items()}
+
+
+def next_year_rainfall(history, monthly):
+    """18 months for predicting the year after the data ends: the last 6 recorded months, then 12 given values.
+
+    The lead-in (Jul-Dec of the last data year) is real recorded rainfall, so only Jan-Dec is a scenario.
+    """
+    lead_in = history["Rainfall_mm"].iloc[-MAX_LAG:]
+    months = year_months(lead_in.index[-1].year + 1)
+    # The data must end in December, otherwise the last 6 months are not Jul-Dec of the year before
+    assert lead_in.index.equals(months[:MAX_LAG]), "Rainfall records must end in December"
+    if len(monthly) != 12:
+        raise ValueError(f"Expected 12 monthly rainfall values, got {len(monthly)}")
+    return pd.Series(list(lead_in) + [float(v) for v in monthly], index=months, name="Rainfall_mm")
 
 
 def predict_year(model, rainfall):
-    """Predicted generation for each month of a year from 18 months of rainfall (output of scenario_rainfall).
+    """Predicted generation for each month of a year from 18 months of rainfall (see year_months).
 
     Returns (table, features): the table has one row per month with rainfall, prediction (limited to the plant
     maximum) and the monthly maximum; the features are the 12 model input rows, used for the out-of-range check.

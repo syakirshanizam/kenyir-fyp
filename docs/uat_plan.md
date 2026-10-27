@@ -52,7 +52,7 @@ The expected answers below apply to the current saved model (`models/best_model.
 | T1 | What period does the data cover, and which model does the dashboard use for predictions? | Overview | 2 min |
 | T2 | Are the generation numbers real measurements from the power station? Explain in your own words. | Any | 1 min |
 | T3 | Find the rainfall trend for 2010 to 2015. What was the average rainfall per month, and which was the wettest month? | Rainfall Trends | 3 min |
-| T4 | In which months of the year does Kenyir usually get the most rain? | Rainfall Trends | 2 min |
+| T4 | How much generation could we expect next year, from a dry year to a wet year? | Predict | 2 min |
 | T5 | Over the whole period, which year had the highest total generation? | Generation Trends | 3 min |
 | T6 | On the test period, which month did the best model miss by the largest amount? | Actual vs Predicted | 3 min |
 | T7 | Find which model performed best, and give its RMSE. | Model Performance | 2 min |
@@ -67,7 +67,7 @@ The expected answers below apply to the current saved model (`models/best_model.
 | T1 | states **Jan 1981 to Dec 2025** (540 months) and **Random Forest**. |
 | T2 | says the generation data is **synthetic / simulated** (not measured), e.g. from the warning banner or sidebar note. |
 | T3 | sets the period slider to Jan 2010 to Dec 2015 and reports an average of about **247 mm** per month and the wettest month **Dec 2014 (about 1,184 mm)**. |
-| T4 | names **November and December** (from the seasonal profile chart). |
+| T4 | reads the planning range on the Predict page: about **1,566 GWh** (dry year) to about **1,981 GWh** (wet year) for 2026. |
 | T5 | names **2023** (about 2,279 GWh) from the annual totals chart. |
 | T6 | names **March 2022** (actual about 298 GWh, predicted about 130 GWh), from the "Largest misses" table or the chart. |
 | T7 | names **Random Forest (tuned)** and an RMSE of about **36.1 GWh** (or 36.15). |
