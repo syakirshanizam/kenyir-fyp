@@ -375,9 +375,9 @@ def annual_prediction():
     """Whole-year prediction from a rainfall pattern taken from past records (no typing needed)."""
     st.subheader("1. Prediction for a whole year (rainfall from past years)")
     st.markdown(
-        "Choose a year and a rainfall pattern from the records: a **typical year** (the 1981–2025 average for each "
-        "month) or the rainfall of **a past year** (\"what if this year is as wet as 2014?\"). The model predicts all "
-        "12 months and adds them up.")
+        "Choose a rainfall pattern from the records: a **typical year** (the 1981–2025 average for each month) or "
+        "the rainfall of **a past year** (\"what if next year is as wet as 2014?\"). The model predicts all 12 months "
+        "and adds them up.")
 
     # 1981 is left out: its January would need rainfall from Jul-Dec 1980, which is not in the data
     past_years = list(range(history.index.year.max(), history.index.year.min(), -1))
@@ -389,18 +389,19 @@ def annual_prediction():
         tag = " · driest year" if p == driest else " · wettest year" if p == wettest else ""
         return f"Same rainfall as {p} ({RAIN_YEAR_TOTAL[p]:,.0f} mm{tag})"
 
-    c1, c2, _ = st.columns([1, 2, 1])
-    year = int(c1.number_input("Year to predict", min_value=1982, max_value=2100, value=2026, step=1,
-                               key="year_pred_year"))
-    pattern = c2.selectbox("Rainfall pattern", ["average"] + past_years, format_func=label, key="year_pred_pattern")
+    c1, _ = st.columns([2, 2])
+    pattern = c1.selectbox("Rainfall pattern", ["average"] + past_years, format_func=label, key="year_pred_pattern")
 
+    # No year box: the model treats every year after 2017 the same, so any future year gives the same result.
+    # The year after the data ends is used only to date the months.
+    year = history.index.year.max() + 1
     table, feats = predict_year(load_model(), scenario_rainfall(history, year, pattern))
     total, cap_total, rain_total = table["Predicted_GWh"].sum(), table["Cap_GWh"].sum(), table["Rainfall_mm"].sum()
     usual_total = GEN_MONTH_AVG.sum()
     c1, c2, c3 = st.columns(3)
-    c1.metric(f"Predicted generation for {year}", f"{total:,.0f} GWh", f"{total - usual_total:+,.0f} GWh vs usual",
+    c1.metric("Predicted annual generation", f"{total:,.0f} GWh", f"{total - usual_total:+,.0f} GWh vs usual",
               delta_color="off")
-    c2.metric(f"Rainfall in {year} (this pattern)", f"{rain_total:,.0f} mm",
+    c2.metric("Annual rainfall (this pattern)", f"{rain_total:,.0f} mm",
               f"{rain_total - RAIN_MONTH_AVG.sum():+,.0f} mm vs usual", delta_color="off")
     c3.metric("Share of the plant's maximum", f"{total / cap_total:.0%}", f"maximum {cap_total:,.0f} GWh",
               delta_color="off")
@@ -431,9 +432,8 @@ def annual_prediction():
         notes.append(f"For reference, the simulated generation in {pattern} itself was "
                      f"{GEN_YEAR_TOTAL[pattern]:,.0f} GWh. The model sees only rainfall, so it can differ from the "
                      "simulation, which also tracks the lake level and unit outages.")
-    if year > int(info["train_period"]["end"][:4]):
-        notes.append("The model learned from 1981–2017; for later years it behaves like the most recent years it "
-                     "learned from.")
+    notes.append("There is no year to choose: the model learned from 1981–2017 and treats every later year like the "
+                 "most recent years it learned from, so the result is the same for any future year.")
     st.caption(" ".join(notes))
 
     # Annual accuracy from the saved test predictions (real rainfall), only for test years with all 12 months
@@ -451,7 +451,7 @@ def annual_prediction():
 
     with st.expander("Month-by-month numbers"):
         st.dataframe(pd.DataFrame({
-            "Month": [f"{m:%b %Y}" for m in table.index],
+            "Month": MONTHS,
             "Rainfall (mm)": table["Rainfall_mm"].round(0),
             "Predicted (GWh)": table["Predicted_GWh"].round(0),
             "Usual (GWh)": GEN_MONTH_AVG.values.round(0),

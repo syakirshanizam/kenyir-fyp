@@ -36,9 +36,8 @@ Use the menu on the left to move between pages.
 ## 3. Make a prediction
 
 **Whole year (top of the Predict page):**
-1. Choose the **year to predict**.
-2. Choose a **rainfall pattern**: *Typical year* (the 1981–2025 average for each month) or *Same rainfall as* a past year. The list shows each year's total rainfall and marks the driest and wettest years.
-3. The page shows the predicted annual total, the monthly rainfall and generation, and the model's typical annual error on the test years (about ±114 GWh). A caution appears if the pattern is outside what the model learned from.
+1. Choose a **rainfall pattern**: *Typical year* (the 1981–2025 average for each month) or *Same rainfall as* a past year. The list shows each year's total rainfall and marks the driest and wettest years. There is no year to choose, because the model gives the same result for any future year.
+2. The page shows the predicted annual total, the monthly rainfall and generation, and the model's typical annual error on the test years (about ±114 GWh). A caution appears if the pattern is outside what the model learned from.
 
 **One month, with your own rainfall (below the whole-year section):**
 1. Choose the **month to predict** and the **year**.
