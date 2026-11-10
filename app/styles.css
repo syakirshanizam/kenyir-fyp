@@ -10,9 +10,8 @@
   --warm: #f59e0b;
 }
 
-/* ---------- Hide Streamlit branding (menu, deploy button, top colour bar, footer) ---------- */
-#MainMenu, footer,
-[data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"] { display: none !important; }
+/* ---------- Hide Streamlit branding (deploy button, top colour bar, footer); the ⋮ menu stays for Print etc. ---------- */
+footer, [data-testid="stAppDeployButton"], [data-testid="stDecoration"] { display: none !important; }
 header[data-testid="stHeader"] { background: transparent; }
 
 /* ---------- Page width and spacing ---------- */
