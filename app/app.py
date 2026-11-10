@@ -20,6 +20,8 @@ from utils import load_data
 from features import build_features
 from predict import (MAX_INPUT_RAIN_MM, input_months, monthly_cap_gwh, next_year_rainfall, predict_generation,
                      predict_year, scenario_years, unusual_inputs, validate_rainfall)
+# Presentation only (CSS, chart template, KPI cards); kept apart so this file stays about data and logic
+from ui_theme import hero, inject_css, kpi_row, notice, side_card, side_label, sidebar_brand
 
 MODEL_DIR = ROOT / "models"
 REPORT_DIR = ROOT / "reports"
@@ -40,12 +42,14 @@ MODEL_COLORS = {"Random Forest (tuned)": "#2a78d6", "XGBoost (tuned)": "#eb6834"
                 "MLR (rainfall only)": "#eda100", "Seasonal naive": "#e87ba4"}
 PREDICTION_FILES = {"Random Forest (tuned)": "predictions_rf.csv", "XGBoost (tuned)": "predictions_xgb.csv",
                     "MLR (all features)": "predictions_mlr.csv"}
-RAIN_COLOR = "#2a78d6"
-GEN_COLOR = "#d9822b"
+RAIN_COLOR = "#38bdf8"     # water blue, the dashboard's main accent
+GEN_COLOR = "#f59e0b"      # warm amber, the dashboard's highlight accent
 ACTUAL_COLOR = "#8c8c8c"   # mid grey reads on both light and dark backgrounds
-MUTED = "#b9bec7"          # bars that are not the highlighted (best) model
+MUTED = "#3f4d63"          # bars that are not the highlighted (best) model; dim so the best one stands out
+SCENARIO_ICONS = {"Dry": "☀️", "Typical": "🌦️", "Wet": "🌧️"}
 
 st.set_page_config(page_title="Kenyir Hydropower Dashboard", page_icon="💧", layout="wide")
+inject_css()
 
 
 # ---------- Data loading (cached so pages switch instantly) ----------
@@ -104,7 +108,8 @@ def style(fig, height=380, title=None):
 
 
 def show(fig):
-    st.plotly_chart(fig, width="stretch", theme="streamlit")
+    # theme=None so the custom "kenyir" Plotly template (ui_theme.py) is used instead of Streamlit's own
+    st.plotly_chart(fig, width="stretch", theme=None)
 
 
 def date_range(df, key):
@@ -144,7 +149,7 @@ def annual_totals(series, color, unit, title, reference=None, reference_label=No
 
 
 def synthetic_banner():
-    st.warning(f"**Synthetic data:** {SYNTHETIC_NOTE}", icon="⚠️")
+    notice("Synthetic data:", SYNTHETIC_NOTE)
 
 
 def footer():
@@ -155,98 +160,109 @@ def footer():
 
 # ---------- Pages ----------
 def page_overview():
-    st.title("💧 Kenyir Hydropower: Rainfall and Generation")
+    hero("💧", "Kenyir Hydropower: Rainfall and Generation", PROJECT)
     synthetic_banner()
-    st.markdown(
-        "This dashboard shows how **rainfall** around Kenyir Lake (Terengganu) relates to the monthly **electricity "
-        "generation** of the Kenyir hydroelectric station (4 × 100 MW). Three prediction methods were compared on "
-        "the same data: Multiple Linear Regression (the simple baseline), Random Forest and XGBoost. "
-        f"The best one, **{BEST.replace(' (tuned)', '')}**, is used on the *Predict* page.")
+    with st.container(border=True):
+        st.markdown(
+            "This dashboard shows how **rainfall** around Kenyir Lake (Terengganu) relates to the monthly **electricity "
+            "generation** of the Kenyir hydroelectric station (4 × 100 MW). Three prediction methods were compared on "
+            "the same data: Multiple Linear Regression (the simple baseline), Random Forest and XGBoost. "
+            f"The best one, **{BEST.replace(' (tuned)', '')}**, is used on the *Predict* page.")
 
     best = results.loc[BEST]
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Data period", f"{history.index[0]:%b %Y} – {history.index[-1]:%b %Y}", f"{len(history)} months",
-              delta_color="off")
-    c2.metric("Average generation (synthetic)", f"{history['Generation_GWh'].resample('YE').sum().mean():,.0f} GWh/yr")
-    c3.metric("Best model", BEST.replace(" (tuned)", ""))
-    c4.metric("Typical error on unseen months", f"± {best['MAE']:.0f} GWh", f"R² = {best['R2']:.2f}",
-              delta_color="off")
+    kpi_row([
+        ("🗓️", "Data period", f"{history.index[0]:%b %Y} – {history.index[-1]:%b %Y}", f"{len(history)} months"),
+        ("⚡", "Average generation (synthetic)",
+         f"{history['Generation_GWh'].resample('YE').sum().mean():,.0f} GWh/yr"),
+        ("🏆", "Best model", BEST.replace(" (tuned)", "")),
+        ("🎯", "Typical error on unseen months", f"± {best['MAE']:.0f} GWh", f"R² = {best['R2']:.2f}"),
+    ])
 
-    st.subheader("What you can do here")
-    st.markdown(
-        "- **Rainfall Trends** and **Generation Trends**: explore 45 years of monthly data, the yearly cycle and "
-        "annual totals.\n"
-        "- **Actual vs Predicted**: see how close each model came on 2017–2025, months the models never saw while "
-        "learning.\n"
-        "- **Model Performance**: compare the models' accuracy side by side.\n"
-        "- **Predict**: get a whole year's generation from a past rainfall pattern (a typical year or a chosen past "
-        "year), or enter rainfall for one month and the 6 months before it to estimate that month's generation.")
-    st.subheader("How the prediction works")
-    st.markdown(
-        "Rain fills the lake slowly, so generation depends on rainfall over **several months**, not just the "
-        "current one. The model uses this month's rainfall, the rainfall in each of the previous 6 months, 3- and "
-        "6-month rainfall totals, the calendar month and the year. It learned from 1981–2017 and was tested on "
-        "2017–2025.")
+    left, right = st.columns(2)
+    with left, st.container(border=True, height="stretch"):
+        st.subheader("What you can do here")
+        st.markdown(
+            "- **Rainfall Trends** and **Generation Trends**: explore 45 years of monthly data, the yearly cycle and "
+            "annual totals.\n"
+            "- **Actual vs Predicted**: see how close each model came on 2017–2025, months the models never saw while "
+            "learning.\n"
+            "- **Model Performance**: compare the models' accuracy side by side.\n"
+            "- **Predict**: get a whole year's generation from a past rainfall pattern (a typical year or a chosen past "
+            "year), or enter rainfall for one month and the 6 months before it to estimate that month's generation.")
+    with right, st.container(border=True, height="stretch"):
+        st.subheader("How the prediction works")
+        st.markdown(
+            "Rain fills the lake slowly, so generation depends on rainfall over **several months**, not just the "
+            "current one. The model uses this month's rainfall, the rainfall in each of the previous 6 months, 3- and "
+            "6-month rainfall totals, the calendar month and the year. It learned from 1981–2017 and was tested on "
+            "2017–2025.")
     footer()
 
 
 def page_rainfall():
-    st.title("🌧️ Rainfall Trends")
-    st.caption("Monthly rainfall at Kenyir from NASA POWER (satellite and weather-model estimate, mm per month).")
-    d = date_range(history, "rain_range")
+    hero("🌧️", "Rainfall Trends",
+         "Monthly rainfall at Kenyir from NASA POWER (satellite and weather-model estimate, mm per month).")
+    with st.container(border=True):
+        d = date_range(history, "rain_range")
+        smooth_on = st.checkbox("Show 12-month average (smooths out the seasons)", value=True, key="rain_smooth")
     rain = d["Rainfall_mm"]
     wettest = rain.idxmax()
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Average per month", f"{rain.mean():,.0f} mm")
-    c2.metric("Wettest month", f"{rain.max():,.0f} mm", f"{wettest:%b %Y}", delta_color="off")
-    c3.metric("Driest month", f"{rain.min():,.0f} mm", f"{rain.idxmin():%b %Y}", delta_color="off")
+    kpi_row([
+        ("💧", "Average per month", f"{rain.mean():,.0f} mm"),
+        ("🌊", "Wettest month", f"{rain.max():,.0f} mm", f"{wettest:%b %Y}"),
+        ("☀️", "Driest month", f"{rain.min():,.0f} mm", f"{rain.idxmin():%b %Y}"),
+    ])
 
     fig = go.Figure(go.Scatter(x=rain.index, y=rain, mode="lines", name="Monthly rainfall",
                                line=dict(color=RAIN_COLOR, width=1.5),
                                hovertemplate="%{y:,.0f} mm<extra>Monthly</extra>"))
-    if st.checkbox("Show 12-month average (smooths out the seasons)", value=True, key="rain_smooth"):
+    if smooth_on:
         smooth = history["Rainfall_mm"].rolling(12).mean().loc[d.index]
         fig.add_scatter(x=smooth.index, y=smooth, mode="lines", name="12-month average",
                         line=dict(color=ACTUAL_COLOR, width=2.5), hovertemplate="%{y:,.0f} mm<extra>12-month</extra>")
     fig.update_yaxes(title="Rainfall (mm per month)")
-    show(style(fig, 400, "Monthly rainfall"))
+    with st.container(border=True):
+        show(style(fig, 400, "Monthly rainfall"))
 
     left, right = st.columns(2)
-    with left:
+    with left, st.container(border=True, height="stretch"):
         show(seasonal_profile(rain, RAIN_COLOR, "mm", "Seasonal profile: average rainfall by month"))
         st.caption("Most rain falls in **November–December** (north-east monsoon). February to September is much "
                    "drier. Hover over a bar to see the lowest and highest value for that month.")
-    with right:
+    with right, st.container(border=True, height="stretch"):
         annual_totals(rain, RAIN_COLOR, "mm", "Annual rainfall totals")
     footer()
 
 
 def page_generation():
-    st.title("⚡ Generation Trends")
+    hero("⚡", "Generation Trends",
+         "Monthly electricity generation of the Kenyir station (synthetic, GWh per month) against the plant maximum.")
     synthetic_banner()
-    d = date_range(history, "gen_range")
+    with st.container(border=True):
+        d = date_range(history, "gen_range")
     gen = d["Generation_GWh"]
     cap = pd.Series([monthly_cap_gwh(m) for m in d.index], index=d.index)
     full = gen >= cap - 0.01
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Average per month", f"{gen.mean():,.0f} GWh")
-    c2.metric("Highest month", f"{gen.max():,.0f} GWh", f"{gen.idxmax():%b %Y}", delta_color="off")
-    c3.metric("Months at full power (400 MW)", f"{full.sum()} of {len(gen)}", f"{full.mean():.0%}",
-              delta_color="off")
+    kpi_row([
+        ("⚡", "Average per month", f"{gen.mean():,.0f} GWh"),
+        ("📈", "Highest month", f"{gen.max():,.0f} GWh", f"{gen.idxmax():%b %Y}"),
+        ("🔋", "Months at full power (400 MW)", f"{full.sum()} of {len(gen)}", f"{full.mean():.0%}"),
+    ])
 
     fig = go.Figure(go.Scatter(x=gen.index, y=gen, mode="lines", name="Monthly generation (synthetic)",
                                line=dict(color=GEN_COLOR, width=1.5), hovertemplate="%{y:,.0f} GWh<extra></extra>"))
     fig.add_scatter(x=cap.index, y=cap, mode="lines", name="Plant maximum (400 MW all month)",
                     line=dict(color=ACTUAL_COLOR, width=1, dash="dot"), hovertemplate="max %{y:,.0f} GWh<extra></extra>")
     fig.update_yaxes(title="Generation (GWh per month)")
-    show(style(fig, 400, "Monthly generation (synthetic)"))
+    with st.container(border=True):
+        show(style(fig, 400, "Monthly generation (synthetic)"))
 
     left, right = st.columns(2)
-    with left:
+    with left, st.container(border=True, height="stretch"):
         show(seasonal_profile(gen, GEN_COLOR, "GWh", "Seasonal profile: average generation by month"))
         st.caption("Generation peaks in **December–January**, about a month after the rainfall peak, because the "
                    "lake has to fill first.")
-    with right:
+    with right, st.container(border=True, height="stretch"):
         totals = annual_totals(gen, GEN_COLOR, "GWh", "Annual generation vs published figure",
                                reference=PUBLISHED_GWH_PER_YEAR, reference_label="Published ~1,600 GWh/yr")
         if totals is not None:
@@ -258,48 +274,52 @@ def page_generation():
 
 
 def page_actual_vs_predicted():
-    st.title("🎯 Actual vs Predicted")
+    hero("🎯", "Actual vs Predicted",
+         "How close each model came on the test months it never saw while learning.")
     synthetic_banner()
     preds = load_predictions()
     options = [BEST] + [m for m in PREDICTION_FILES if m != BEST]
-    choice = st.radio("Model", options, horizontal=True, key="avp_model",
-                      format_func=lambda m: f"{m} ★ best" if m == BEST else m)
-    p = preds[choice]
-    st.caption(f"Test period {p.index[0]:%b %Y} – {p.index[-1]:%b %Y} ({len(p)} months). The models never saw "
-               "these months while learning, so this is a fair test.")
+    with st.container(border=True):
+        choice = st.radio("Model", options, horizontal=True, key="avp_model",
+                          format_func=lambda m: f"{m} ★ best" if m == BEST else m)
+        others = st.checkbox("Also show the other models", key="avp_all")
+        p = preds[choice]
+        st.caption(f"Test period {p.index[0]:%b %Y} – {p.index[-1]:%b %Y} ({len(p)} months). The models never saw "
+                   "these months while learning, so this is a fair test.")
 
     r = results.loc[choice]
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Typical error (MAE)", f"{r['MAE']:.1f} GWh")
-    c2.metric("Error with big misses weighted more (RMSE)", f"{r['RMSE']:.1f} GWh")
-    c3.metric("Share of ups and downs explained (R²)", f"{r['R2']:.2f}")
+    kpi_row([
+        ("📏", "Typical error (MAE)", f"{r['MAE']:.1f} GWh"),
+        ("📐", "Error with big misses weighted more (RMSE)", f"{r['RMSE']:.1f} GWh"),
+        ("📊", "Share of ups and downs explained (R²)", f"{r['R2']:.2f}"),
+    ])
 
     fig = go.Figure()
     fig.add_scatter(x=p.index, y=p["Actual_GWh"], mode="lines", name="Actual (synthetic)",
                     line=dict(color=ACTUAL_COLOR, width=3), hovertemplate="%{y:,.0f} GWh")
-    others = st.checkbox("Also show the other models", key="avp_all")
     for m in ([*PREDICTION_FILES] if others else [choice]):
         fig.add_scatter(x=preds[m].index, y=preds[m]["Predicted_GWh"], mode="lines", name=m,
                         line=dict(color=MODEL_COLORS[m], width=2.5 if m == choice else 1.2),
                         opacity=1 if m == choice else 0.7, hovertemplate="%{y:,.0f} GWh")
     fig.update_yaxes(title="Generation (GWh per month)")
-    show(style(fig, 420, "Test period: actual vs predicted generation"))
+    with st.container(border=True):
+        show(style(fig, 420, "Test period: actual vs predicted generation"))
 
     left, right = st.columns([1, 1])
-    with left:
+    with left, st.container(border=True, height="stretch"):
         lim = [0, max(p["Actual_GWh"].max(), p["Predicted_GWh"].max()) * 1.05]
         sc = go.Figure()
         sc.add_scatter(x=lim, y=lim, mode="lines", name="Perfect prediction",
                        line=dict(color=ACTUAL_COLOR, dash="dash", width=1), hoverinfo="skip")
         sc.add_scatter(x=p["Actual_GWh"], y=p["Predicted_GWh"], mode="markers", name=choice,
-                       marker=dict(color=MODEL_COLORS[choice], size=9, line=dict(color="white", width=1)),
+                       marker=dict(color=MODEL_COLORS[choice], size=9, line=dict(color="#0b1220", width=1)),
                        customdata=p.index.strftime("%b %Y"),
                        hovertemplate="%{customdata}<br>actual %{x:,.0f} GWh<br>predicted %{y:,.0f} GWh<extra></extra>")
         sc.update_xaxes(title="Actual (GWh)", range=lim)
         sc.update_yaxes(title="Predicted (GWh)", range=lim)
         show(style(sc, 400, "Each dot is one month").update_layout(hovermode="closest"))
         st.caption("Dots on the dashed line are perfect. Dots below it: the model predicted too little.")
-    with right:
+    with right, st.container(border=True, height="stretch"):
         st.markdown("**Largest misses**")
         worst = p.assign(Miss=p["Actual_GWh"] - p["Predicted_GWh"]).reindex(
             (p["Actual_GWh"] - p["Predicted_GWh"]).abs().sort_values(ascending=False).index[:6])
@@ -315,30 +335,32 @@ def page_actual_vs_predicted():
 
 
 def page_performance():
-    st.title("📊 Model Performance")
+    hero("📊", "Model Performance",
+         "RMSE, MAE and R² for every model on the same unseen test months.")
     synthetic_banner()
-    st.markdown(
-        "All models were tested on the same **107 months (Feb 2017 – Dec 2025)** that none of them saw while "
-        "learning.\n"
-        "- **RMSE** and **MAE** are the size of a typical error in GWh: **lower is better**. RMSE counts big "
-        "misses more heavily.\n"
-        "- **R²** is the share of the month-to-month ups and downs the model explains: **higher is better** "
-        "(1 = perfect).")
+    with st.container(border=True):
+        st.markdown(
+            "All models were tested on the same **107 months (Feb 2017 – Dec 2025)** that none of them saw while "
+            "learning.\n"
+            "- **RMSE** and **MAE** are the size of a typical error in GWh: **lower is better**. RMSE counts big "
+            "misses more heavily.\n"
+            "- **R²** is the share of the month-to-month ups and downs the model explains: **higher is better** "
+            "(1 = perfect).")
 
-    rows = results.loc[[m for m in MODEL_ORDER if m in results.index]]
-    table = pd.DataFrame({
-        "Model": [f"★ {m}" if m == BEST else m for m in rows.index],
-        "RMSE (GWh)": rows["RMSE"].round(2),
-        "MAE (GWh)": rows["MAE"].round(2),
-        "R²": rows["R2"].round(3),
-        "RMSE likely range (95%)": [f"{lo:.1f} – {hi:.1f}" for lo, hi in zip(rows["RMSE_CI95_low"],
-                                                                            rows["RMSE_CI95_high"])],
-    })
-    highlight = lambda r: ["font-weight: bold; background-color: rgba(42, 120, 214, 0.15)"] * len(r) \
-        if r["Model"].startswith("★") else [""] * len(r)
-    st.dataframe(table.style.apply(highlight, axis=1).format({"RMSE (GWh)": "{:.2f}", "MAE (GWh)": "{:.2f}",
-                                                               "R²": "{:.3f}"}),
-                 hide_index=True, width="stretch")
+        rows = results.loc[[m for m in MODEL_ORDER if m in results.index]]
+        table = pd.DataFrame({
+            "Model": [f"★ {m}" if m == BEST else m for m in rows.index],
+            "RMSE (GWh)": rows["RMSE"].round(2),
+            "MAE (GWh)": rows["MAE"].round(2),
+            "R²": rows["R2"].round(3),
+            "RMSE likely range (95%)": [f"{lo:.1f} – {hi:.1f}" for lo, hi in zip(rows["RMSE_CI95_low"],
+                                                                                rows["RMSE_CI95_high"])],
+        })
+        highlight = lambda r: ["font-weight: bold; background-color: rgba(56, 189, 248, 0.15)"] * len(r) \
+            if r["Model"].startswith("★") else [""] * len(r)
+        st.dataframe(table.style.apply(highlight, axis=1).format({"RMSE (GWh)": "{:.2f}", "MAE (GWh)": "{:.2f}",
+                                                                   "R²": "{:.3f}"}),
+                     hide_index=True, width="stretch")
 
     fig = make_subplots(rows=1, cols=3, subplot_titles=["RMSE (lower is better)", "MAE (lower is better)",
                                                         "R² (higher is better)"], horizontal_spacing=0.08)
@@ -356,19 +378,21 @@ def page_performance():
     fig.update_yaxes(title_text="GWh", row=1, col=1)
     fig.update_yaxes(title_text="GWh", row=1, col=2)
     fig.update_xaxes(tickfont=dict(size=10))
-    show(style(fig, 430).update_layout(hovermode="closest"))
-    st.caption(f"Coloured bar = selected model ({BEST}). Whiskers on RMSE show the likely range if the test period "
-               "had been slightly different (block bootstrap).")
+    with st.container(border=True):
+        show(style(fig, 430).update_layout(hovermode="closest"))
+        st.caption(f"Coloured bar = selected model ({BEST}). Whiskers on RMSE show the likely range if the test "
+                   "period had been slightly different (block bootstrap).")
 
-    st.subheader("How sure are we?")
-    st.markdown(
-        "- Random Forest and XGBoost both clearly beat the simple baselines, with a much smaller typical error "
-        "(MAE) than linear regression.\n"
-        "- Random Forest and XGBoost are **very close**. The difference between them is not statistically "
-        "significant, and the ranking stayed the same across different random seeds and a 70/30 split "
-        "(robustness checks, notebook 07).\n"
-        f"- **{BEST}** was chosen because it was best on all three measures and never predicts more than the "
-        "plant can physically produce.")
+    with st.container(border=True):
+        st.subheader("How sure are we?")
+        st.markdown(
+            "- Random Forest and XGBoost both clearly beat the simple baselines, with a much smaller typical error "
+            "(MAE) than linear regression.\n"
+            "- Random Forest and XGBoost are **very close**. The difference between them is not statistically "
+            "significant, and the ranking stayed the same across different random seeds and a 70/30 split "
+            "(robustness checks, notebook 07).\n"
+            f"- **{BEST}** was chosen because it was best on all three measures and never predicts more than the "
+            "plant can physically produce.")
     footer()
 
 
@@ -387,17 +411,23 @@ def annual_prediction():
     model = load_model()
     usual_total = GEN_MONTH_AVG.sum()
 
-    st.markdown(f"**Planning range for {year}**")
-    for col, (name, y) in zip(st.columns(3), years.items()):
-        total = predict_year(model, next_year_rainfall(history, scenario_rain[name]))[0]["Predicted_GWh"].sum()
-        col.metric(f"{name} year (rain like {y}: {RAIN_YEAR_TOTAL[y]:,.0f} mm)", f"{total:,.0f} GWh",
-                   f"{total - usual_total:+,.0f} GWh vs usual", delta_color="off")
-    st.caption("Dry, typical and wet use the 1981–2016 year whose total rainfall is closest to the driest 10%, the "
-               "middle and the wettest 10% of all 1981–2025 years. Only years the model learned from are used, so "
-               f"each pattern is one it knows. 'Usual' is the 1981–2025 average of {usual_total:,.0f} GWh per year.")
+    with st.container(border=True):
+        st.markdown(f"**Planning range for {year}**")
+        cards = []
+        for name, y in years.items():
+            total = predict_year(model, next_year_rainfall(history, scenario_rain[name]))[0]["Predicted_GWh"].sum()
+            cards.append((SCENARIO_ICONS.get(name, "💧"), f"{name} year (rain like {y}: {RAIN_YEAR_TOTAL[y]:,.0f} mm)",
+                          f"{total:,.0f} GWh", f"{total - usual_total:+,.0f} GWh vs usual"))
+        kpi_row(cards)
+        st.caption("Dry, typical and wet use the 1981–2016 year whose total rainfall is closest to the driest 10%, "
+                   "the middle and the wettest 10% of all 1981–2025 years. Only years the model learned from are "
+                   f"used, so each pattern is one it knows. 'Usual' is the 1981–2025 average of {usual_total:,.0f} "
+                   "GWh per year.")
 
-    st.markdown("**Month by month: pick a scenario, or type in your own rainfall (e.g. a forecast)**")
-    left, right = st.columns([1, 2])
+    # Inputs and result share one card; box.columns keeps the logic below unchanged
+    box = st.container(border=True)
+    box.markdown("**Month by month: pick a scenario, or type in your own rainfall (e.g. a forecast)**")
+    left, right = box.columns([1, 2])
     with left:
         choice = st.radio("Start from", list(years), index=1, horizontal=True, key="year_scenario",
                           format_func=lambda n: f"{n} ({years[n]})")
@@ -425,13 +455,12 @@ def annual_prediction():
 
     with right:
         source = "your rainfall" if is_edited else f"{choice.lower()} year, rain like {years[choice]}"
-        c1, c2, c3 = st.columns(3)
-        c1.metric(f"Predicted generation ({source})", f"{total:,.0f} GWh",
-                  f"{total - usual_total:+,.0f} GWh vs usual", delta_color="off")
-        c2.metric(f"Rainfall in {year}", f"{rain_total:,.0f} mm",
-                  f"{rain_total - RAIN_MONTH_AVG.sum():+,.0f} mm vs usual", delta_color="off")
-        c3.metric("Share of the plant's maximum", f"{total / cap_total:.0%}", f"maximum {cap_total:,.0f} GWh",
-                  delta_color="off")
+        kpi_row([
+            ("⚡", f"Predicted generation ({source})", f"{total:,.0f} GWh", f"{total - usual_total:+,.0f} GWh vs usual"),
+            ("🌧️", f"Rainfall in {year}", f"{rain_total:,.0f} mm",
+             f"{rain_total - RAIN_MONTH_AVG.sum():+,.0f} mm vs usual"),
+            ("🔋", "Share of the plant's maximum", f"{total / cap_total:.0%}", f"maximum {cap_total:,.0f} GWh"),
+        ])
 
         fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.35, 0.65], vertical_spacing=0.1,
                             subplot_titles=["Rainfall (mm)", "Generation (GWh)"])
@@ -485,22 +514,24 @@ def annual_prediction():
 
 
 def page_predict():
-    st.title("🔮 Predict Generation")
+    hero("🔮", "Predict Generation",
+         "Expected generation for next year from a rainfall scenario, or for one month from your own rainfall.")
     synthetic_banner()
     annual_prediction()
 
     st.divider()
     st.subheader("2. Prediction for one month (your own rainfall)")
-    st.markdown(
-        "Choose a month, then enter the rainfall for that month and the **6 months before it**. The boxes start "
-        "with the **average rainfall since 1981** for each calendar month; change them to try your own scenario.")
+    with st.container(border=True):
+        st.markdown(
+            "Choose a month, then enter the rainfall for that month and the **6 months before it**. The boxes start "
+            "with the **average rainfall since 1981** for each calendar month; change them to try your own scenario.")
 
-    c1, c2, _ = st.columns([1, 1, 2])
-    month = c1.selectbox("Month to predict", range(1, 13), index=0, format_func=lambda m: MONTH_NAMES[m - 1],
-                         key="pred_month")
-    year = c2.number_input("Year", min_value=1982, max_value=2100, value=2026, step=1, key="pred_year",
-                           help="The model learned from 1981–2017. For later years it behaves like the most "
-                                "recent years it learned from.")
+        c1, c2, _ = st.columns([1, 1, 2])
+        month = c1.selectbox("Month to predict", range(1, 13), index=0, format_func=lambda m: MONTH_NAMES[m - 1],
+                             key="pred_month")
+        year = c2.number_input("Year", min_value=1982, max_value=2100, value=2026, step=1, key="pred_year",
+                               help="The model learned from 1981–2017. For later years it behaves like the most "
+                                    "recent years it learned from.")
     months = input_months(int(year), int(month))
     labels = [f"{m:%b %Y}" for m in months]
     st.session_state.setdefault("pred_reset", 0)
@@ -536,7 +567,8 @@ def page_predict():
 
     result = st.session_state.get("prediction")
     if result and (result["year"], result["month"]) == (int(year), int(month)):
-        show_prediction(result, months)
+        with st.container(border=True):
+            show_prediction(result, months)
     footer()
 
 
@@ -559,10 +591,11 @@ def show_prediction(r, months):
                    "even lower it.", icon="⚠️")
 
     st.subheader(f"Predicted generation for {name}")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Predicted generation", f"{pred:,.0f} GWh", f"{pred - usual:+,.0f} GWh vs usual", delta_color="off")
-    c2.metric(f"Usual for {MONTH_NAMES[month - 1]} (1981–2025 average)", f"{usual:,.0f} GWh")
-    c3.metric("Share of the plant's maximum", f"{pred / cap:.0%}", f"maximum {cap:,.0f} GWh", delta_color="off")
+    kpi_row([
+        ("⚡", "Predicted generation", f"{pred:,.0f} GWh", f"{pred - usual:+,.0f} GWh vs usual"),
+        ("📅", f"Usual for {MONTH_NAMES[month - 1]} (1981–2025 average)", f"{usual:,.0f} GWh"),
+        ("🔋", "Share of the plant's maximum", f"{pred / cap:.0%}", f"maximum {cap:,.0f} GWh"),
+    ])
 
     # Plain-language explanation built from the inputs (no hidden model details)
     recent3 = sum(r["values"][-3:])
@@ -613,10 +646,11 @@ PAGES = {"Overview": page_overview, "Rainfall Trends": page_rainfall, "Generatio
          "Predict": page_predict}
 
 with st.sidebar:
-    st.title("💧 Kenyir Hydropower")
-    page = st.radio("Go to", list(PAGES), key="nav")
-    st.divider()
-    st.caption(f"Model in use: **{BEST}**")
-    st.caption("⚠️ Generation data is **synthetic** (simulation calibrated to ~1,600 GWh/yr).")
+    sidebar_brand("💧", "Kenyir Hydropower", "Rainfall → generation · UTP FYP")
+    side_label("Navigate")
+    page = st.radio("Go to", list(PAGES), key="nav", label_visibility="collapsed")
+    side_label("About the model")
+    side_card(f"Model in use: <b>{BEST}</b>",
+              "⚠️ Generation data is <b>synthetic</b> (simulation calibrated to ~1,600 GWh/yr).")
 
 PAGES[page]()

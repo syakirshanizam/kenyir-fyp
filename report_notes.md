@@ -30,6 +30,7 @@
 
 ## Dashboard and UAT notes
 - UAT materials ready (phase 9, 2026-10-27); details in the phase 9 section at the end. UAT not yet run.
+- UI redesign (2026-11-10, branch ui-redesign): visual only. Dark navy theme with water-blue and amber accents, Inter font (.streamlit/config.toml), custom CSS (app/styles.css), one Plotly template and KPI cards/hero/sidebar helpers (app/ui_theme.py). st.metric replaced by HTML KPI cards with the same text. Checked with AppTest against the previous version: every KPI label/value/sub-line, chart, table and message identical on all pages and Predict interactions (UAT T8 still 296 GWh); only the synthetic banner moved from st.warning to a styled notice with the same text.
 
 ## EDA findings (2026-10-21, notebooks/01_eda.ipynb, figures in reports/figures/eda_*.png)
 - Data quality: 540 monthly rows, 1981-01 to 2025-12. No missing values, no duplicate dates, no gaps. No cleaning needed. Synthetic generation averages 1,600 GWh/yr (matches calibration).

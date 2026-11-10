@@ -1,0 +1,97 @@
+/* Dashboard styling. Colours match .streamlit/config.toml; loaded once per run by ui_theme.inject_css(). */
+:root {
+  --navy: #0b1220;
+  --card: #111c2e;
+  --card-2: #16233a;
+  --line: #1e2b40;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --water: #38bdf8;
+  --warm: #f59e0b;
+}
+
+/* ---------- Hide Streamlit branding (menu, deploy button, top colour bar, footer) ---------- */
+#MainMenu, footer,
+[data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"] { display: none !important; }
+header[data-testid="stHeader"] { background: transparent; }
+
+/* ---------- Page width and spacing ---------- */
+.block-container { padding-top: 2rem; padding-bottom: 2rem; max-width: 1400px; }
+h3 { font-size: 1.15rem !important; letter-spacing: -0.01em; }
+
+/* ---------- Hero header ---------- */
+.hero {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 1.4rem 1.6rem; margin-bottom: 0.4rem;
+  border: 1px solid var(--line); border-radius: 1rem;
+  background: linear-gradient(120deg, #0f2440 0%, #0d1a2e 55%, #111c2e 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.hero-icon {
+  flex: 0 0 auto; width: 3.2rem; height: 3.2rem; border-radius: 0.9rem;
+  display: flex; align-items: center; justify-content: center; font-size: 1.7rem;
+  background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);
+}
+.hero h1 { margin: 0; padding: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.hero p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.95rem; line-height: 1.45; }
+
+/* ---------- Synthetic-data notice ---------- */
+.notice {
+  display: flex; gap: 0.6rem; align-items: flex-start;
+  padding: 0.7rem 1rem; margin: 0.2rem 0 0.6rem;
+  border: 1px solid rgba(245, 158, 11, 0.35); border-left: 4px solid var(--warm); border-radius: 0.6rem;
+  background: rgba(245, 158, 11, 0.08); color: #fcd9a0; font-size: 0.88rem; line-height: 1.45;
+}
+.notice b { color: #fde7c2; }
+
+/* ---------- KPI cards ---------- */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.85rem; margin: 0.3rem 0 0.9rem; }
+.kpi {
+  display: flex; gap: 0.8rem; align-items: flex-start;
+  padding: 1rem 1.1rem; border-radius: 0.9rem;
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+.kpi-icon {
+  flex: 0 0 auto; width: 2.4rem; height: 2.4rem; border-radius: 0.7rem;
+  display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+  background: rgba(56, 189, 248, 0.10);
+}
+.kpi-body { min-width: 0; }
+.kpi-label { color: var(--muted); font-size: 0.8rem; font-weight: 500; line-height: 1.3; }
+.kpi-value { color: var(--text); font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; margin-top: 0.15rem; }
+.kpi-delta { color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem; }
+
+/* ---------- Bordered containers act as cards ---------- */
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]) {
+  background: var(--card);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+[data-testid="stForm"] { background: var(--card); }
+
+/* ---------- Sidebar ---------- */
+.brand { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.brand-icon {
+  width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; font-size: 1.35rem;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(56, 189, 248, 0.05));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.brand-title { font-weight: 700; font-size: 1.05rem; color: var(--text); line-height: 1.2; }
+.brand-sub { color: var(--muted); font-size: 0.75rem; }
+.side-label { color: var(--muted); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 0.6rem 0 0.4rem; }
+.side-card {
+  padding: 0.8rem 0.9rem; border-radius: 0.7rem; font-size: 0.82rem; line-height: 1.45; color: var(--muted);
+  background: var(--card-2); border: 1px solid var(--line);
+}
+.side-card p { margin: 0 0 0.5rem; }
+.side-card p:last-child { margin: 0; }
+.side-card b { color: var(--text); }
+
+/* Navigation radio: each option as a full-width row with a highlighted active item */
+section[data-testid="stSidebar"] [role="radiogroup"] { gap: 0.15rem; }
+section[data-testid="stSidebar"] [role="radiogroup"] label {
+  width: 100%; padding: 0.45rem 0.6rem; border-radius: 0.55rem; transition: background 0.15s;
+}
+section[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: rgba(56, 189, 248, 0.08); }
+section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background: rgba(56, 189, 248, 0.14); }
