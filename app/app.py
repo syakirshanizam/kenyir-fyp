@@ -96,7 +96,9 @@ RAIN_YEAR_TOTAL = history["Rainfall_mm"].groupby(history.index.year).sum()
 
 # ---------- Small shared pieces ----------
 def style(fig, height=380, title=None):
-    fig.update_layout(height=height, title=title, margin=dict(l=10, r=10, t=50 if title else 20, b=10),
+    # Title pinned to the top edge and a taller top margin, so the legend gets its own row under the title
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=85 if title else 20, b=10),
+                      title=dict(text=title, yref="container", y=1, yanchor="top", pad=dict(t=12)),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0), hovermode="x unified")
     return fig
 
