@@ -389,8 +389,7 @@ def page_performance():
             "- Random Forest and XGBoost both clearly beat the simple baselines, with a much smaller typical error "
             "(MAE) than linear regression.\n"
             "- Random Forest and XGBoost are **very close**. The difference between them is not statistically "
-            "significant, and the ranking stayed the same across different random seeds and a 70/30 split "
-            "(robustness checks, notebook 07).\n"
+            "significant (paired block bootstrap on the test period).\n"
             f"- **{BEST}** was chosen because it was best on all three measures and never predicts more than the "
             "plant can physically produce.")
     footer()
